@@ -30,4 +30,8 @@
     [CallWith=CurrentDocument] constructor(optional AnimationTriggerOptions options = {});
     attribute AnimationTimeline timeline;
     attribute AnimationTriggerBehavior behavior;
+//    attribute any activationRangeStart;
+//    attribute any activationRangeEnd;
+//    attribute any activeRangeStart;
+//    attribute any activeRangeEnd;
 };

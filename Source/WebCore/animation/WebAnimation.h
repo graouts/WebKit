@@ -234,6 +234,7 @@ private:
     void applyPendingPlaybackRate();
     void setEffectiveFrameRate(std::optional<FramesPerSecond>);
     void autoAlignStartTime();
+    void maybeStartWithTrigger();
     void maybeMarkAsReady();
     NODELETE bool isTimeValid(const std::optional<WebAnimationTime>&) const;
 

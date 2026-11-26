@@ -28,8 +28,15 @@
 
 #include "Document.h"
 #include "DocumentTimeline.h"
+#include "StyleSingleAnimationRange.h"
+#include "TriggerTimeline.h"
 
 namespace WebCore {
+
+Ref<AnimationTrigger> AnimationTrigger::create(Ref<AnimationTimeline>&& timeline)
+{
+    return adoptRef(*new AnimationTrigger(WTF::move(timeline), std::nullopt));
+}
 
 Ref<AnimationTrigger> AnimationTrigger::create(Document& document, AnimationTriggerOptions&& options)
 {
@@ -44,9 +51,36 @@ Ref<AnimationTrigger> AnimationTrigger::create(Document& document, AnimationTrig
 
 AnimationTrigger::AnimationTrigger(Ref<AnimationTimeline>&& timeline, std::optional<AnimationTriggerBehavior> behavior)
     : m_timeline(WTF::move(timeline))
+    , m_activationRange({
+        .start = Style::SingleAnimationRangeStart { CSS::Keyword::Normal { } },
+        .end = Style::SingleAnimationRangeEnd { CSS::Keyword::Normal { } },
+        .startZoom = Style::ZoomFactor::none(),
+        .endZoom = Style::ZoomFactor::none(),
+    })
 {
     if (behavior)
         m_behavior = *behavior;
+}
+
+bool AnimationTrigger::isInActivationRange() const
+{
+    RefPtr triggerTimeline = dynamicDowncast<TriggerTimeline>(m_timeline);
+    if (!triggerTimeline)
+        return false;
+
+    auto triggerTimelineTime = triggerTimeline->currentTime(UseCachedCurrentTime::No);
+    if (!triggerTimelineTime)
+        return false;
+
+    auto activationInterval = triggerTimeline->intervalForAttachmentRange(m_activationRange);
+    auto activationRangeStart = activationInterval.first;
+    auto activationRangeEnd = activationInterval.second;
+
+    TextStream ts;
+    ts << "[GRAOUTS] Trigger activation range start = " << activationRangeStart << ", Trigger activation range end = " << activationRangeEnd << ", trigger timeline time = " << *triggerTimelineTime << ".";
+    WTFLogAlways("%s", ts.release().ascii().data());
+
+    return *triggerTimelineTime >= activationRangeStart && *triggerTimelineTime <= activationRangeEnd;
 }
 
 } // namespace WebCore

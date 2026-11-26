@@ -28,6 +28,7 @@
 #include <WebCore/AnimationTimeline.h>
 #include <WebCore/AnimationTriggerBehavior.h>
 #include <WebCore/AnimationTriggerOptions.h>
+#include <WebCore/ResolvableTimelineRange.h>
 #include <wtf/Ref.h>
 
 namespace WebCore {
@@ -35,6 +36,7 @@ namespace WebCore {
 class AnimationTrigger : public RefCounted<AnimationTrigger> {
 
 public:
+    static Ref<AnimationTrigger> create(Ref<AnimationTimeline>&&);
     static Ref<AnimationTrigger> create(Document&, AnimationTriggerOptions&&);
 
     void setTimeline(Ref<AnimationTimeline>&& timeline) { m_timeline = WTF::move(timeline); }
@@ -43,11 +45,14 @@ public:
     void setBehavior(AnimationTriggerBehavior behavior) { m_behavior = behavior; }
     AnimationTriggerBehavior behavior() const { return m_behavior; }
 
+    bool isInActivationRange() const;
+
 private:
     explicit AnimationTrigger(Ref<AnimationTimeline>&&, std::optional<AnimationTriggerBehavior>);
 
     Ref<AnimationTimeline> m_timeline;
     AnimationTriggerBehavior m_behavior { AnimationTriggerBehavior::Once };
+    ResolvableTimelineRange m_activationRange;
 };
 
 } // namespace WebCore
