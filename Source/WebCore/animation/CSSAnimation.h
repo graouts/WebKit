@@ -70,8 +70,6 @@ public:
     void syncTriggerTimeline();
     void updateTriggerTimeline(const Style::ComputedStyle&);
 
-    void scopedTimelineWasResolved(RefPtr<ScrollTimeline>&&);
-
 private:
     CSSAnimation(const Styleable&, Style::ScopedName&&, Style::Animation&&, Style::ZoomFactor);
 
