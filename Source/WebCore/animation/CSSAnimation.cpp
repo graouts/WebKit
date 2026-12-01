@@ -266,11 +266,6 @@ void CSSAnimation::syncStyleOriginatedTimeline()
     unsuspendEffectInvalidation();
 }
 
-void CSSAnimation::scopedTimelineWasResolved(RefPtr<ScrollTimeline>&& timeline)
-{
-    setTimeline(WTF::move(timeline));
-}
-    
 void CSSAnimation::syncTriggerTimeline()
 {
     auto& trigger = m_backingStyleAnimation.trigger();
