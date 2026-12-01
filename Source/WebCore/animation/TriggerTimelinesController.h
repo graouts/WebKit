@@ -52,6 +52,7 @@ public:
 
 private:
     std::optional<Style::ScopedName> resolutionScopedNameForAnimation(const CSSAnimation&) const override;
+    void syncAnimationWithScopedTimelines(CSSAnimation&) const override;
 };
 
 } // namespace WebCore

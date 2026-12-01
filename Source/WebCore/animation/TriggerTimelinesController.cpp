@@ -102,4 +102,9 @@ void TriggerTimelinesController::scrollableAreaDidScroll(const ScrollableArea& s
     });
 }
 
+void TriggerTimelinesController::syncAnimationWithScopedTimelines(CSSAnimation& animation) const
+{
+    protect(animation)->syncTriggerTimeline();
+}
+
 } // namespace WebCore
