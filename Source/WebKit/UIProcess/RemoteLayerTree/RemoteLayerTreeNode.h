@@ -157,6 +157,7 @@ public:
 #if ENABLE(THREADED_ANIMATIONS)
     void setAcceleratedEffectsAndBaseValues(const WebCore::AcceleratedEffects&, const WebCore::AcceleratedEffectValues&, RemoteLayerTreeHost&);
     const RemoteAnimationStack* animationStack() const LIFETIME_BOUND { return m_animationStack.get(); }
+    RemoteAnimationStack* animationStack() LIFETIME_BOUND { return m_animationStack.get(); }
     RefPtr<RemoteAnimationStack> takeAnimationStack() { return std::exchange(m_animationStack, nullptr); }
     bool hasHighImpactMonotonicAnimations() const { return m_hasHighImpactMonotonicAnimations; }
     // In this layer's coordinate space without its transform. Unknown if not set.

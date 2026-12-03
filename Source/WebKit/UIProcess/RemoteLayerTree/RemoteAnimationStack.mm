@@ -89,7 +89,6 @@ RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCor
         m_affectedLayerProperties.add(LayerProperty::Transform);
 }
 
-#if PLATFORM(MAC)
 const WebCore::FilterOperations* RemoteAnimationStack::longestFilterList() const
 {
     if (!m_affectedLayerProperties.contains(LayerProperty::Filter))
@@ -241,26 +240,6 @@ auto RemoteAnimationStack::applyEffects() -> ValuesChanged
 
     return changed;
 }
-#endif
-
-void RemoteAnimationStack::applyEffectsFromMainThread(PlatformLayer *layer, bool backdropRootIsOpaque) const
-{
-    auto computedValues = computeValues();
-
-    if (m_affectedLayerProperties.contains(LayerProperty::Filter))
-        WebCore::PlatformCAFilters::setFiltersOnLayer(layer, m_filtersAffectBackdrop ? computedValues.backdropFilter : computedValues.filter, backdropRootIsOpaque);
-
-    // We compare against the layer's current value rather than the last value we applied since
-    // a remote layer tree commit may have reset the property to an updated base value.
-    if (m_affectedLayerProperties.contains(LayerProperty::Opacity) && [layer opacity] != computedValues.opacity.value)
-        [layer setOpacity:computedValues.opacity.value];
-
-    if (m_affectedLayerProperties.contains(LayerProperty::Transform)) {
-        CATransform3D computedTransform = computedValues.computedTransformationMatrix(m_bounds);
-        if (!CATransform3DEqualToTransform([layer transform], computedTransform))
-            [layer setTransform:computedTransform];
-    }
-}
 
 WebCore::AcceleratedEffectValues RemoteAnimationStack::computeValues() const
 {
@@ -272,7 +251,6 @@ WebCore::AcceleratedEffectValues RemoteAnimationStack::computeValues() const
 
 void RemoteAnimationStack::clear(PlatformLayer *layer)
 {
-#if PLATFORM(MAC)
     if (!m_presentationModifierGroup)
         return;
 
@@ -292,7 +270,6 @@ void RemoteAnimationStack::clear(PlatformLayer *layer)
     m_lastAppliedOpacity = std::nullopt;
     m_lastAppliedTransform = std::nullopt;
     m_lastAppliedFilter = std::nullopt;
-#endif
 }
 
 bool RemoteAnimationStack::isDependentOnScrollingNodeWithID(WebCore::ScrollingNodeID scrollingNodeID) const

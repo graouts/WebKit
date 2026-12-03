@@ -908,7 +908,7 @@ void RemoteScrollingCoordinatorProxyIOS::updateAnimationStacks(NOESCAPE const Fu
         RefPtr animationStack = animatedNode->animationStack();
         ASSERT(animationStack);
         if (predicate(animatedNodeLayerID, *animationStack))
-            animationStack->applyEffectsFromMainThread(protect(animatedNode->layer()), animatedNode->backdropRootIsOpaque());
+            animationStack->applyEffects();
 
         // We can clear the effect stack if it's empty, but the previous
         // call to applyEffects() is important so that the base values
@@ -973,8 +973,10 @@ void RemoteScrollingCoordinatorProxyIOS::updateAnimatedContentVisibilityIfNeeded
     // display refresh.
     m_monotonicTimelineRegistry->advanceCurrentTime(MonotonicTime::now());
     for (auto& animatedLayer : borrow(animatedLayersThatBecameVisible)) {
-        if (RefPtr animatedNode = animatedLayer.node)
-            protect(animatedLayer.animationStack)->applyEffectsFromMainThread(protect(animatedNode->layer()), animatedNode->backdropRootIsOpaque());
+        if (RefPtr animatedNode = animatedLayer.node) {
+            if (RefPtr animationStack = animatedNode->animationStack())
+                animationStack->applyEffects();
+        }
     }
 }
 #endif

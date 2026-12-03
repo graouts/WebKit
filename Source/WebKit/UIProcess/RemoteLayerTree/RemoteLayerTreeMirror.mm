@@ -142,15 +142,10 @@ void RemoteLayerTreeMirror::copyAnimationsFromPrimaryLayer(WebCore::PlatformLaye
 
 void RemoteLayerTreeMirror::copyPresentationModifiersFromPrimaryLayer(WebCore::PlatformLayerIdentifier layerID, const RemoteLayerTreeHost& primaryHost)
 {
-#if PLATFORM(MAC)
     RetainPtr primaryLayer = primaryHost.layerForID(layerID);
     RetainPtr mirrorLayer = m_host.layerForID(layerID);
     if (primaryLayer && mirrorLayer)
         [mirrorLayer setPresentationModifiers:[primaryLayer presentationModifiers]];
-#else
-    UNUSED_PARAM(layerID);
-    UNUSED_PARAM(primaryHost);
-#endif
 }
 
 void RemoteLayerTreeMirror::copyAnimationsFromPrimaryTree(const RemoteLayerTreeHost& primaryHost)

@@ -37,7 +37,7 @@
 
 namespace WebCore {
 
-#if PLATFORM(MAC)
+#if ENABLE(THREADED_ANIMATIONS)
 NODELETE static unsigned keyValueCountForFilter(const FilterOperation& filterOperation)
 {
     switch (filterOperation.type()) {
@@ -209,7 +209,7 @@ void PlatformCAFilters::updatePresentationModifiers(const FilterOperations& filt
         return;
     }
 }
-#endif // PLATFORM(MAC)
+#endif // ENABLE(THREADED_ANIMATIONS)
 
 void PlatformCAFilters::setFiltersOnLayer(PlatformLayer* layer, const FilterOperations& filters, bool backdropIsOpaque)
 {

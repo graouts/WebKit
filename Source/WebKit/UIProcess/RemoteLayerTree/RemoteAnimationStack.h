@@ -34,14 +34,11 @@
 #include <WebCore/ScrollingNodeID.h>
 #include <wtf/JSONValues.h>
 #include <wtf/OptionSet.h>
-#include <wtf/TZoneMalloc.h>
-
-#if PLATFORM(MAC)
 #include <wtf/RetainPtr.h>
+#include <wtf/TZoneMalloc.h>
 
 OBJC_CLASS CAPresentationModifierGroup;
 OBJC_CLASS CAPresentationModifier;
-#endif
 
 namespace WebKit {
 
@@ -57,14 +54,10 @@ public:
     auto begin() const LIFETIME_BOUND { return m_animations.begin(); }
     auto end() const LIFETIME_BOUND { return m_animations.end(); }
 
-#if PLATFORM(MAC)
     void initEffectsFromMainThread(PlatformLayer*);
     // Returns whether any animated value changed since the last time effects were applied.
     enum class ValuesChanged : bool { No, Yes };
     ValuesChanged applyEffects();
-#endif
-
-    void applyEffectsFromMainThread(PlatformLayer*, bool backdropRootIsOpaque) const;
 
     bool isDependentOnScrollingNodeWithID(WebCore::ScrollingNodeID) const;
     bool hasTimeBasedAnimations() const { return m_hasTimeBasedAnimations; }
@@ -80,9 +73,7 @@ private:
 
     WebCore::AcceleratedEffectValues computeValues() const;
 
-#if PLATFORM(MAC)
     const WebCore::FilterOperations* longestFilterList() const;
-#endif
 
     enum class LayerProperty : uint8_t {
         Opacity = 1 << 1,
@@ -96,7 +87,6 @@ private:
     WebCore::AcceleratedEffectValues m_baseValues;
     WebCore::FloatRect m_bounds;
 
-#if PLATFORM(MAC)
     RetainPtr<CAPresentationModifierGroup> m_presentationModifierGroup;
     RetainPtr<CAPresentationModifier> m_opacityPresentationModifier;
     RetainPtr<CAPresentationModifier> m_transformPresentationModifier;
@@ -104,7 +94,6 @@ private:
     std::optional<float> m_lastAppliedOpacity;
     std::optional<WebCore::TransformationMatrix> m_lastAppliedTransform;
     std::optional<WebCore::FilterOperations> m_lastAppliedFilter;
-#endif
 
     bool m_hasProgressBasedAnimations { false };
     bool m_hasTimeBasedAnimations { false };

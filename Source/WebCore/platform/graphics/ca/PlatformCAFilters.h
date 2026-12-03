@@ -33,7 +33,7 @@
 
 OBJC_CLASS NSValue;
 
-#if PLATFORM(MAC)
+#if ENABLE(THREADED_ANIMATIONS)
 OBJC_CLASS CAPresentationModifier;
 OBJC_CLASS CAPresentationModifierGroup;
 #endif
@@ -42,7 +42,7 @@ namespace WebCore {
 
 class PlatformCALayer;
 
-#if PLATFORM(MAC)
+#if ENABLE(THREADED_ANIMATIONS)
 using TypedFilterPresentationModifier = std::pair<FilterOperation::Type, RetainPtr<CAPresentationModifier>>;
 #endif
 
@@ -59,7 +59,7 @@ public:
     // A null operation indicates that we should make a "no-op" filter of the given type.
     static RetainPtr<NSValue> colorMatrixValueForFilter(FilterOperation::Type, const FilterOperation*);
 
-#if PLATFORM(MAC)
+#if ENABLE(THREADED_ANIMATIONS)
     WEBCORE_EXPORT static void presentationModifiers(const FilterOperations& initialFilters, const FilterOperations* canonicalFilters, Vector<TypedFilterPresentationModifier>& presentationModifiers, RetainPtr<CAPresentationModifierGroup>&);
     WEBCORE_EXPORT static void updatePresentationModifiers(const FilterOperations& filters, const Vector<TypedFilterPresentationModifier>& presentationModifiers);
     NODELETE WEBCORE_EXPORT static size_t presentationModifierCount(const FilterOperations&);
