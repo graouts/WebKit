@@ -235,11 +235,47 @@ auto RemoteAnimationStack::applyEffects() -> ValuesChanged
         }
     }
 
+#if PLATFORM(IOS_FAMILY)
+    // Flushing a presentation modifier group with a transaction makes the commit of that transaction,
+    // performed on the main thread on iOS, wait for the render server to acknowledge the new values.
+    // So while time-based animations change values each display refresh, we let the render server
+    // pick up flushed values on its own instead. Since it then keeps monitoring the group, we stop
+    // doing so once values stop changing for a little while, or once the layer is no longer visible.
+    static constexpr unsigned updatesWithoutChangeBeforeUpdatingSynchronously = 8;
+    if (m_hasTimeBasedAnimations) {
+        if (changed == ValuesChanged::Yes) {
+            m_updatesWithoutChange = 0;
+            if (m_updatesAsynchronously)
+                [m_presentationModifierGroup flush];
+            else {
+                m_updatesAsynchronously = true;
+                [m_presentationModifierGroup setUpdatesAsynchronously:YES];
+                [m_presentationModifierGroup flushWithTransaction];
+            }
+        } else if (m_updatesAsynchronously && ++m_updatesWithoutChange >= updatesWithoutChangeBeforeUpdatingSynchronously)
+            stopUpdatingAsynchronously();
+        return changed;
+    }
+#endif
+
     if (changed == ValuesChanged::Yes)
         [m_presentationModifierGroup flushWithTransaction];
 
     return changed;
 }
+
+#if PLATFORM(IOS_FAMILY)
+void RemoteAnimationStack::stopUpdatingAsynchronously()
+{
+    if (!m_updatesAsynchronously || !m_presentationModifierGroup)
+        return;
+
+    m_updatesAsynchronously = false;
+    m_updatesWithoutChange = 0;
+    [m_presentationModifierGroup setUpdatesAsynchronously:NO];
+    [m_presentationModifierGroup flushWithTransaction];
+}
+#endif
 
 WebCore::AcceleratedEffectValues RemoteAnimationStack::computeValues() const
 {
@@ -270,6 +306,10 @@ void RemoteAnimationStack::clear(PlatformLayer *layer)
     m_lastAppliedOpacity = std::nullopt;
     m_lastAppliedTransform = std::nullopt;
     m_lastAppliedFilter = std::nullopt;
+#if PLATFORM(IOS_FAMILY)
+    m_updatesAsynchronously = false;
+    m_updatesWithoutChange = 0;
+#endif
 }
 
 bool RemoteAnimationStack::isDependentOnScrollingNodeWithID(WebCore::ScrollingNodeID scrollingNodeID) const

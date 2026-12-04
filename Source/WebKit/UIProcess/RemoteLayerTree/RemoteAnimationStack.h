@@ -59,6 +59,12 @@ public:
     enum class ValuesChanged : bool { No, Yes };
     ValuesChanged applyEffects();
 
+#if PLATFORM(IOS_FAMILY)
+    // Stops letting the render server pick up flushed values on its own, for instance
+    // because this stack's layer is no longer visible and will not be updated.
+    void stopUpdatingAsynchronously();
+#endif
+
     bool isDependentOnScrollingNodeWithID(WebCore::ScrollingNodeID) const;
     bool hasTimeBasedAnimations() const { return m_hasTimeBasedAnimations; }
     bool hasProgressBasedAnimations() const { return m_hasProgressBasedAnimations; }
@@ -94,6 +100,10 @@ private:
     std::optional<float> m_lastAppliedOpacity;
     std::optional<WebCore::TransformationMatrix> m_lastAppliedTransform;
     std::optional<WebCore::FilterOperations> m_lastAppliedFilter;
+#if PLATFORM(IOS_FAMILY)
+    unsigned m_updatesWithoutChange { 0 };
+    bool m_updatesAsynchronously { false };
+#endif
 
     bool m_hasProgressBasedAnimations { false };
     bool m_hasTimeBasedAnimations { false };

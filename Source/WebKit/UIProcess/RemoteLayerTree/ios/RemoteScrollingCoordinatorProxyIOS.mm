@@ -965,6 +965,17 @@ void RemoteScrollingCoordinatorProxyIOS::updateAnimatedContentVisibilityIfNeeded
         return node.animationStack();
     });
 
+    // Animation stacks whose layer may not be visible are no longer updated, so the render server
+    // shouldn't keep monitoring their presentation modifiers for changes.
+    for (auto& animatedLayer : borrow(animatedLayers)) {
+        if (m_animationVisibility.mayBeVisible(animatedLayer.layerID))
+            continue;
+        if (RefPtr animatedNode = animatedLayer.node) {
+            if (RefPtr animationStack = animatedNode->animationStack())
+                animationStack->stopUpdatingAsynchronously();
+        }
+    }
+
     if (animatedLayersThatBecameVisible.isEmpty() || !m_monotonicTimelineRegistry)
         return;
 
