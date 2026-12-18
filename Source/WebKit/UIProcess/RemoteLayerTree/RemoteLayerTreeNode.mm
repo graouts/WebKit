@@ -461,7 +461,7 @@ void RemoteLayerTreeNode::setAcceleratedEffectsAndBaseValues(const WebCore::Acce
         RefPtr timeline = host.timeline(timelineID);
         RELEASE_ASSERT(timeline, "Remote layer tree animations should have a pre-registered timeline.");
         return RemoteAnimation::create(Ref { effect }.get(), *timeline);
-    }), baseValues.clone(), layer.get().bounds);
+    }), baseValues.clone(), layer.get().bounds, host.remotelyTriggerAnimationsEnabled() ? RemoteAnimationStack::PausedAnimationsAreTimeBased::No : RemoteAnimationStack::PausedAnimationsAreTimeBased::Yes);
     m_animationStack = animationStack.copyRef();
 
 #if PLATFORM(IOS_FAMILY)

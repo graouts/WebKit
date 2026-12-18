@@ -38,12 +38,12 @@ namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteAnimationStack);
 
-Ref<RemoteAnimationStack> RemoteAnimationStack::create(RemoteAnimations&& animations, WebCore::AcceleratedEffectValues&& baseValues, WebCore::FloatRect bounds)
+Ref<RemoteAnimationStack> RemoteAnimationStack::create(RemoteAnimations&& animations, WebCore::AcceleratedEffectValues&& baseValues, WebCore::FloatRect bounds, PausedAnimationsAreTimeBased pausedAnimationsAreTimeBased)
 {
-    return adoptRef(*new RemoteAnimationStack(WTF::move(animations), WTF::move(baseValues), bounds));
+    return adoptRef(*new RemoteAnimationStack(WTF::move(animations), WTF::move(baseValues), bounds, pausedAnimationsAreTimeBased));
 }
 
-RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCore::AcceleratedEffectValues&& baseValues, WebCore::FloatRect bounds)
+RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCore::AcceleratedEffectValues&& baseValues, WebCore::FloatRect bounds, PausedAnimationsAreTimeBased pausedAnimationsAreTimeBased)
     : m_animations(WTF::move(animations))
     , m_baseValues(WTF::move(baseValues))
     , m_bounds(bounds)
@@ -60,8 +60,9 @@ RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCor
         auto animationAffectsTransform = properties.containsAny(WebCore::transformRelatedAcceleratedProperties);
         affectsTransform = affectsTransform || animationAffectsTransform;
         m_hasProgressBasedAnimations = m_hasProgressBasedAnimations || animation->timeline().isProgressBased();
-        m_hasTimeBasedAnimations = m_hasTimeBasedAnimations || animation->timeline().isMonotonic();
-        m_hasTimeBasedTransformAnimations = m_hasTimeBasedTransformAnimations || (animationAffectsTransform && animation->timeline().isMonotonic());
+        auto isTimeBased = animation->timeline().isMonotonic() && (pausedAnimationsAreTimeBased == PausedAnimationsAreTimeBased::Yes || !animation->isPaused());
+        m_hasTimeBasedAnimations = m_hasTimeBasedAnimations || isTimeBased;
+        m_hasTimeBasedTransformAnimations = m_hasTimeBasedTransformAnimations || (animationAffectsTransform && isTimeBased);
         if (affectsFilter && affectsOpacity && affectsTransform && m_hasProgressBasedAnimations && m_hasTimeBasedAnimations && m_hasTimeBasedTransformAnimations)
             break;
     }

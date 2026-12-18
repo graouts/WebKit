@@ -120,6 +120,14 @@ bool RemoteLayerTreeHost::threadedAnimationsEnabled() const
     return false;
 }
 
+#if ENABLE(THREADED_ANIMATIONS)
+bool RemoteLayerTreeHost::remotelyTriggerAnimationsEnabled() const
+{
+    RefPtr page = drawingArea().page();
+    return page && protect(page->preferences())->remotelyTriggerAnimationsEnabled();
+}
+#endif
+
 bool RemoteLayerTreeHost::cssUnprefixedBackdropFilterEnabled() const
 {
     RefPtr page = drawingArea().page();

@@ -45,6 +45,7 @@ public:
 
     const OptionSet<WebCore::AcceleratedEffectProperty>& animatedProperties() const LIFETIME_BOUND { return m_effect->animatedProperties(); }
     const Vector<WebCore::AcceleratedEffect::Keyframe>& keyframes() const LIFETIME_BOUND { return m_effect->keyframes(); }
+    bool isPaused() const { return m_effect->paused(); }
 
     void apply(WebCore::AcceleratedEffectValues&, Seconds timeOffset = 0_s);
     WebCore::AcceleratedEffect::TransformRelatedValueChanges transformRelatedValueChanges(Seconds samplingIntervalDuration) const;

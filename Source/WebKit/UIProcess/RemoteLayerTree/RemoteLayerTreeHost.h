@@ -118,6 +118,9 @@ public:
 
     NODELETE bool replayDynamicContentScalingDisplayListsIntoBackingStore() const;
     bool threadedAnimationsEnabled() const;
+#if ENABLE(THREADED_ANIMATIONS)
+    bool remotelyTriggerAnimationsEnabled() const;
+#endif
 
     bool cssUnprefixedBackdropFilterEnabled() const;
 

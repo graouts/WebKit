@@ -1,0 +1,3 @@
+
+PASS Paused monotonic animations are not updated as the display refreshes.
+

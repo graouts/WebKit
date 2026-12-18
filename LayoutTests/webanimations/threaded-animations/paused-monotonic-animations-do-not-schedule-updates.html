@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<body>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+<script src="threaded-animations-utils.js"></script>
+<style>
+
+body {
+    height: 2000px;
+}
+
+.box {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100px;
+    background-color: black;
+}
+
+</style>
+<script>
+
+const duration = 1000 * 1000;
+
+const presentationUpdate = async () => {
+    await threadedAnimationsCommit();
+    await UIHelper.ensurePresentationUpdate();
+};
+
+promise_test(async test => {
+    const target = document.createElement("div");
+    target.className = "box";
+    document.body.appendChild(target);
+    test.add_cleanup(() => target.remove());
+
+    // The scroll-driven animation keeps the effect stack in the remote layer tree while the
+    // monotonic animation composited on top of it, since it has an implicit "from" keyframe,
+    // is paused.
+    const scrollDrivenAnimation = target.animate({ opacity: [1, 0] }, { timeline: new ScrollTimeline({ source: document.documentElement }) });
+    await animationAcceleration(scrollDrivenAnimation);
+
+    const monotonicAnimation = target.animate({ opacity: 0.5 }, duration);
+    monotonicAnimation.pause();
+    await animationAcceleration(monotonicAnimation);
+    await presentationUpdate();
+
+    const remoteAnimationStack = await UIHelper.remoteAnimationStackForElement(target);
+    assert_equals(remoteAnimationStack.animations.length, 2, "Both animations are in the remote layer tree");
+    assert_true(remoteAnimationStack.animations[1].paused, "The monotonic animation is paused in the remote layer tree");
+    assert_false(await UIHelper.schedulesUpdatesForMonotonicAnimations(), "A paused monotonic animation is not updated as the display refreshes");
+
+    monotonicAnimation.play();
+    await animationAcceleration(monotonicAnimation);
+    await presentationUpdate();
+    assert_true(await UIHelper.schedulesUpdatesForMonotonicAnimations(), "Playing the monotonic animation updates it as the display refreshes");
+
+    monotonicAnimation.pause();
+    await animationAcceleration(monotonicAnimation);
+    await presentationUpdate();
+    assert_false(await UIHelper.schedulesUpdatesForMonotonicAnimations(), "Pausing the monotonic animation again stops updating it as the display refreshes");
+}, "Paused monotonic animations are not updated as the display refreshes.");
+
+</script>
+</body>

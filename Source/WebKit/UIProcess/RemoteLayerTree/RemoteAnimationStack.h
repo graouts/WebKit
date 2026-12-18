@@ -50,7 +50,9 @@ using RemoteAnimations = Vector<Ref<RemoteAnimation>>;
 class RemoteAnimationStack final : public ThreadSafeRefCounted<RemoteAnimationStack> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteAnimationStack);
 public:
-    static Ref<RemoteAnimationStack> create(RemoteAnimations&&, WebCore::AcceleratedEffectValues&&, WebCore::FloatRect);
+    // Paused animations associated with a monotonic timeline have values that do not change over time.
+    enum class PausedAnimationsAreTimeBased : bool { No, Yes };
+    static Ref<RemoteAnimationStack> create(RemoteAnimations&&, WebCore::AcceleratedEffectValues&&, WebCore::FloatRect, PausedAnimationsAreTimeBased);
 
     bool isEmpty() const { return m_animations.isEmpty(); }
 
@@ -88,7 +90,7 @@ public:
     Ref<JSON::Object> toJSONForTesting() const;
 
 private:
-    explicit RemoteAnimationStack(RemoteAnimations&&, WebCore::AcceleratedEffectValues&&, WebCore::FloatRect);
+    explicit RemoteAnimationStack(RemoteAnimations&&, WebCore::AcceleratedEffectValues&&, WebCore::FloatRect, PausedAnimationsAreTimeBased);
 
     WebCore::AcceleratedEffectValues computeValues() const;
 
