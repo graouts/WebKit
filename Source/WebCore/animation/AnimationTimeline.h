@@ -82,7 +82,8 @@ public:
 #if ENABLE(THREADED_ANIMATIONS)
     virtual bool canBeAccelerated() const { return false; }
     Ref<AcceleratedTimeline> acceleratedRepresentation();
-    void runPostRenderingUpdateTasks();
+    enum class AccelerationAbilityDidChange : bool { No, Yes };
+    AccelerationAbilityDidChange runPostRenderingUpdateTasks();
     const TimelineIdentifier& acceleratedTimelineIdentifier() const LIFETIME_BOUND { return m_acceleratedTimelineIdentifier; }
 #endif
 

@@ -178,6 +178,17 @@ void AnimationTriggersController::updateNamedTimelineMapForTriggerScope(const St
         syncAnimationWithScopedTimelines(cssAnimation);
 }
 
+#if ENABLE(THREADED_ANIMATIONS)
+void AnimationTriggersController::timelineAccelerationAbilityDidChange(const AnimationTimeline& timeline)
+{
+    forEachTrigger([&](TimelineTrigger& trigger) {
+        if (trigger.timeline() == &timeline)
+            trigger.timelineDidChange();
+        return false;
+    });
+}
+#endif
+
 void AnimationTriggersController::updateTriggers()
 {
     forEachTrigger([](TimelineTrigger& trigger) {

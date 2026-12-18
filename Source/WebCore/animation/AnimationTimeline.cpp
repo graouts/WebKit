@@ -147,16 +147,18 @@ Ref<AcceleratedTimeline> AnimationTimeline::createAcceleratedRepresentation() co
     return AcceleratedTimeline::create(m_acceleratedTimelineIdentifier, 0_s);
 }
 
-void AnimationTimeline::runPostRenderingUpdateTasks()
+auto AnimationTimeline::runPostRenderingUpdateTasks() -> AccelerationAbilityDidChange
 {
     bool previousCanBeAccelerated = std::exchange(m_couldBeAcceleratedDuringLastRenderingUpdate, canBeAccelerated());
     if (m_couldBeAcceleratedDuringLastRenderingUpdate == previousCanBeAccelerated)
-        return;
+        return AccelerationAbilityDidChange::No;
 
     for (const auto& animation : m_animations) {
         if (RefPtr keyframeEffect = animation->keyframeEffect())
             keyframeEffect->timelineAccelerationAbilityDidChange();
     }
+
+    return AccelerationAbilityDidChange::Yes;
 }
 #endif
 

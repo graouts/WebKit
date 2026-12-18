@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<body>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<script src="../threaded-animations-utils.js"></script>
+<style>
+
+body {
+    height: 3000px;
+}
+
+@keyframes fade {
+    from { opacity: 0.25 }
+    to { opacity: 1 }
+}
+
+.subject {
+    position: absolute;
+    left: 0;
+    top: 1500px;
+    width: 100px;
+    height: 100px;
+    timeline-trigger: --trigger view();
+}
+
+.target {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100px;
+    background-color: black;
+    animation: fade 1000s linear;
+    animation-trigger: --trigger play;
+}
+
+</style>
+<script>
+
+const presentationUpdate = async () => {
+    await threadedAnimationsCommit();
+    await UIHelper.ensurePresentationUpdate();
+};
+
+const createElement = (test, className) => {
+    const element = document.createElement("div");
+    element.className = className;
+    document.body.appendChild(element);
+    test.add_cleanup(() => element.remove());
+    return element;
+};
+
+const setUp = async (test, targetStyle = { }) => {
+    test.add_cleanup(async () => {
+        window.scrollTo(0, 0);
+        await presentationUpdate();
+    });
+
+    createElement(test, "subject");
+    const target = createElement(test, "target");
+    Object.assign(target.style, targetStyle);
+
+    const animation = target.getAnimations()[0];
+    await animationAcceleration(animation);
+    await presentationUpdate();
+    assert_equals(animation.playState, "paused", "The animation awaits its trigger");
+    return { target, animation };
+};
+
+promise_test(async test => {
+    const { target } = await setUp(test);
+
+    const acceleratedAnimations = internals.acceleratedAnimationsForElement(target);
+    assert_equals(acceleratedAnimations.length, 1, "The animation is accelerated");
+    assert_true(acceleratedAnimations[0].isThreaded, "The animation runs in the remote layer tree");
+
+    const remoteAnimationStack = await UIHelper.remoteAnimationStackForElement(target);
+    assert_equals(remoteAnimationStack.animations.length, 1, "The animation is in the remote layer tree");
+    const remoteAnimation = remoteAnimationStack.animations[0];
+    assert_true(remoteAnimation.paused, "The animation is paused in the remote layer tree");
+    assert_equals(parseFloat(remoteAnimation.holdTime), 0, "The animation is held at its start in the remote layer tree");
+    assert_false(await UIHelper.schedulesUpdatesForMonotonicAnimations(), "The animation awaiting its trigger is not updated as the display refreshes");
+}, "An animation awaiting a trigger that can be evaluated remotely is uploaded to the remote layer tree.");
+
+promise_test(async test => {
+    const { target } = await setUp(test, { animationDelay: "1s", animationFillMode: "none" });
+
+    const remoteAnimationStack = await UIHelper.remoteAnimationStackForElement(target);
+    assert_equals(remoteAnimationStack?.animations?.length, 1, "The animation is in the remote layer tree");
+    assert_true(remoteAnimationStack.animations[0].paused, "The animation is paused in the remote layer tree");
+}, "An animation awaiting a trigger that can be evaluated remotely is uploaded to the remote layer tree even if it does not yet affect its target.");
+
+promise_test(async test => {
+    const { target } = await setUp(test, { animationTrigger: "--trigger pause" });
+    assert_equals(internals.acceleratedAnimationsForElement(target).length, 0, "The animation is not accelerated");
+}, "An animation awaiting a trigger with an activation action that cannot be run remotely is not uploaded to the remote layer tree.");
+
+promise_test(async test => {
+    const { target, animation } = await setUp(test);
+
+    window.scrollTo(0, 1500);
+    await animationAcceleration(animation);
+    await presentationUpdate();
+    assert_equals(animation.playState, "running", "The animation was triggered");
+
+    const remoteAnimationStack = await UIHelper.remoteAnimationStackForElement(target);
+    assert_equals(remoteAnimationStack.animations.length, 1, "The animation is in the remote layer tree");
+    assert_false(remoteAnimationStack.animations[0].paused, "The animation is running in the remote layer tree");
+    assert_true(await UIHelper.schedulesUpdatesForMonotonicAnimations(), "The triggered animation is updated as the display refreshes");
+}, "An animation uploaded to the remote layer tree ahead of its trigger activating runs there once triggered.");
+
+</script>
+</body>

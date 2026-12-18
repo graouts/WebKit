@@ -1,0 +1,6 @@
+
+PASS An animation awaiting a trigger that can be evaluated remotely is uploaded to the remote layer tree.
+PASS An animation awaiting a trigger that can be evaluated remotely is uploaded to the remote layer tree even if it does not yet affect its target.
+PASS An animation awaiting a trigger with an activation action that cannot be run remotely is not uploaded to the remote layer tree.
+PASS An animation uploaded to the remote layer tree ahead of its trigger activating runs there once triggered.
+

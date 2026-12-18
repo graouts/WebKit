@@ -197,10 +197,13 @@ public:
 
     WebAnimationType animationType() const { return m_animationType; }
 
+    void animationTriggerDidChange();
+
 #if ENABLE(THREADED_ANIMATIONS)
     bool canHaveAcceleratedRepresentation() const;
     Ref<AcceleratedEffect> acceleratedRepresentation(const IntRect&, const AcceleratedEffectValues&, OptionSet<AcceleratedEffectProperty>&);
     void timelineAccelerationAbilityDidChange();
+    bool isAwaitingRemoteTrigger() const;
 #endif
 
 private:
@@ -276,6 +279,7 @@ private:
     };
 
     void scheduleAssociatedAcceleratedEffectStackUpdate(const std::optional<const Styleable>& = std::nullopt);
+    void invalidateTargetStyleAndLayerComposition();
 #endif
 
     // AnimationEffect

@@ -285,6 +285,12 @@ bool Styleable::hasRunningAcceleratedAnimations() const
             if (RefPtr keyframeEffect = animation->keyframeEffect()) {
                 if (keyframeEffect->isRunningAccelerated())
                     return true;
+#if ENABLE(THREADED_ANIMATIONS)
+                // An effect awaiting a remote trigger is uploaded to the remote layer tree ahead of time,
+                // before it affects its target, so its target must be composited for it to be uploaded.
+                if (keyframeEffect->isAboutToRunAccelerated() && keyframeEffect->isAwaitingRemoteTrigger())
+                    return true;
+#endif
             }
         }
     }

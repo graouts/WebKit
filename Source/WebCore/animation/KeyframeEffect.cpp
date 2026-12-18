@@ -1688,7 +1688,7 @@ bool KeyframeEffect::isRunningAccelerated() const
     // Effects that have an accelerated representation are considered to be running
     // provided they have at least one animated property.
     if (canHaveAcceleratedRepresentation())
-        return m_acceleratedRepresentation && !m_acceleratedRepresentation->animatedProperties().isEmpty() && isRunningAccountingForSuspension();
+        return m_acceleratedRepresentation && !m_acceleratedRepresentation->animatedProperties().isEmpty() && (isRunningAccountingForSuspension() || isAwaitingRemoteTrigger());
 #endif
     return m_runningAccelerated == RunningAccelerated::Yes;
 }
@@ -1699,7 +1699,7 @@ bool KeyframeEffect::isAboutToRunAccelerated() const
     // Effects that have an accelerated representation cannot be about to run accelerated since
     // they are either running or were considered for running but failed to be accelerated.
     if (canHaveAcceleratedRepresentation())
-        return !m_acceleratedRepresentation && m_inTargetEffectStack && canBeAccelerated() && isRunningAccountingForSuspension();
+        return !m_acceleratedRepresentation && m_inTargetEffectStack && canBeAccelerated() && (isRunningAccountingForSuspension() || isAwaitingRemoteTrigger());
 #endif
     // FIXME: This ignores the fact that some timing functions can prevent acceleration.
     return m_acceleratedPropertiesState != AcceleratedProperties::None && m_lastRecordedAcceleratedAction != AcceleratedAction::Stop;
@@ -2239,8 +2239,28 @@ void KeyframeEffect::animationDidTick()
 void KeyframeEffect::animationBecameReady()
 {
 #if ENABLE(THREADED_ANIMATIONS)
-    if (canHaveAcceleratedRepresentation())
+    if (canHaveAcceleratedRepresentation()) {
+        if (isAwaitingRemoteTrigger())
+            invalidateTargetStyleAndLayerComposition();
         updateAcceleratedAnimationIfNecessary();
+    }
+#endif
+}
+
+void KeyframeEffect::animationTriggerDidChange()
+{
+#if ENABLE(THREADED_ANIMATIONS)
+    if (!canHaveAcceleratedRepresentation())
+        return;
+
+    RefPtr document = this->document();
+    if (!document || !document->settings().remotelyTriggerAnimationsEnabled())
+        return;
+
+    // Whether this effect is uploaded to the remote layer tree ahead of its trigger activating may have
+    // changed, which affects whether its target requires compositing.
+    invalidateTargetStyleAndLayerComposition();
+    updateAcceleratedAnimationIfNecessary();
 #endif
 }
 
@@ -3434,6 +3454,30 @@ void KeyframeEffect::timelineAccelerationAbilityDidChange()
 {
     if (canBeAccelerated(AccountForTimelineAccelerationAbility::No))
         scheduleAssociatedAcceleratedEffectStackUpdate();
+}
+
+void KeyframeEffect::invalidateTargetStyleAndLayerComposition()
+{
+    if (auto target = targetStyleable()) {
+        Ref element = target->element;
+        if (!element->document().inStyleRecalc())
+            element->invalidateStyleAndLayerComposition();
+    }
+}
+
+bool KeyframeEffect::isAwaitingRemoteTrigger() const
+{
+    // Effects of animations awaiting a trigger that the remote layer tree can evaluate are uploaded
+    // to the remote layer tree ahead of time so that the trigger can play them there directly.
+    if (m_isAssociatedWithProgressBasedTimeline)
+        return false;
+
+    RefPtr animation = this->animation();
+    if (!animation || animation->isSuspended())
+        return false;
+
+    RefPtr document = this->document();
+    return document && document->settings().remotelyTriggerAnimationsEnabled() && animation->isAwaitingRemoteTrigger();
 }
 
 Ref<AcceleratedEffect> KeyframeEffect::acceleratedRepresentation(const IntRect& borderBoxRect, const AcceleratedEffectValues& baseValues, OptionSet<AcceleratedEffectProperty>& disallowedProperties)

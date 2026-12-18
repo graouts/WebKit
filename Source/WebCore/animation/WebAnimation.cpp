@@ -62,6 +62,7 @@
 #include "StyleResolver.h"
 #include "StyledElement.h"
 #include "TaskSource.h"
+#include "TimelineTrigger.h"
 #include "ViewTimeline.h"
 #include "WebAnimationTypes.h"
 #include "WebAnimationUtilities.h"
@@ -1619,6 +1620,43 @@ void WebAnimation::triggerDidTransition(AnimationTriggerTransition transition)
         runTriggerAction(deactivationAction);
 }
 
+void WebAnimation::triggerTimelineDidChange()
+{
+    if (RefPtr keyframeEffect = this->keyframeEffect())
+        keyframeEffect->animationTriggerDidChange();
+}
+
+#if ENABLE(THREADED_ANIMATIONS)
+static bool canRunTriggerActionRemotely(AnimationTriggerAction action)
+{
+    switch (action) {
+    case AnimationTriggerAction::Play:
+    case AnimationTriggerAction::PlayOnce:
+    case AnimationTriggerAction::PlayForwards:
+    case AnimationTriggerAction::PlayBackwards:
+    case AnimationTriggerAction::Replay:
+        return true;
+    case AnimationTriggerAction::Pause:
+    case AnimationTriggerAction::Reset:
+    case AnimationTriggerAction::None:
+        return false;
+    }
+    ASSERT_NOT_REACHED();
+    return false;
+}
+
+bool WebAnimation::isAwaitingRemoteTrigger() const
+{
+    // An animation held paused until its trigger activates can be uploaded to the remote layer tree
+    // ahead of time if the remote layer tree can evaluate that trigger and run its activation action.
+    if (!isAwaitingTrigger() || playState() != PlayState::Paused || !playbackRate())
+        return false;
+
+    RefPtr trigger = dynamicDowncast<TimelineTrigger>(m_trigger);
+    return trigger && trigger->canBeEvaluatedRemotely() && canRunTriggerActionRemotely(triggerActions().first);
+}
+#endif
+
 bool WebAnimation::isHeldAtStartByTrigger() const
 {
     return isAwaitingTrigger() || (m_wasResetByTrigger && playState() == PlayState::Paused);
@@ -2167,6 +2205,9 @@ void WebAnimation::setTrigger(RefPtr<AnimationTrigger>&& trigger)
 
     if (RefPtr previousTrigger = std::exchange(m_trigger, WTF::move(trigger)))
         previousTrigger->animationWasDetached(*this);
+
+    if (RefPtr keyframeEffect = this->keyframeEffect())
+        keyframeEffect->animationTriggerDidChange();
 
     if (!m_trigger)
         return;

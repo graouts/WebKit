@@ -59,6 +59,9 @@ public:
     void updateTriggers();
     void documentDidResolveStyle() final;
     void updateNamedTimelineMapForTriggerScope(const Style::NameScope&, const Styleable&);
+#if ENABLE(THREADED_ANIMATIONS)
+    void timelineAccelerationAbilityDidChange(const AnimationTimeline&);
+#endif
 
 private:
     std::optional<Style::ScopedName> resolutionScopedNameForAnimation(const CSSAnimation&) const override;

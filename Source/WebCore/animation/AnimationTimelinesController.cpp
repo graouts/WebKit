@@ -304,8 +304,13 @@ void AnimationTimelinesController::runPostRenderingUpdateTasks()
     Ref settings = m_document->settings();
     if (!settings->threadedScrollDrivenAnimationsEnabled() && !settings->threadedTimeBasedAnimationsEnabled())
         return;
-    for (Ref timeline : m_timelines)
-        timeline->runPostRenderingUpdateTasks();
+    for (Ref timeline : m_timelines) {
+        if (timeline->runPostRenderingUpdateTasks() == AnimationTimeline::AccelerationAbilityDidChange::No)
+            continue;
+        // Whether the remote layer tree can evaluate a trigger depends on whether its timeline can be accelerated.
+        if (CheckedPtr animationTriggersController = protect(document())->animationTriggersController())
+            animationTriggersController->timelineAccelerationAbilityDidChange(timeline);
+    }
     if (m_acceleratedEffectStackUpdater)
         m_acceleratedEffectStackUpdater->update();
 }

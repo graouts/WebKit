@@ -62,6 +62,11 @@ public:
     void resolveNamedSource();
 
     void update();
+    void timelineDidChange() const;
+
+#if ENABLE(THREADED_ANIMATIONS)
+    bool canBeEvaluatedRemotely() const;
+#endif
 
     // The name, declaring element and `trigger-scope` element of a trigger declared with `timeline-trigger`.
     const Style::ScopedName& name() const LIFETIME_BOUND { return m_name; }

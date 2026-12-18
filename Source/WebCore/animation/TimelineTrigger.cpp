@@ -104,6 +104,7 @@ void TimelineTrigger::setSource(const Style::SingleAnimationTimeline& source)
 {
     auto declaringStyleable = m_declaringStyleable.styleable();
 
+    RefPtr previousTimeline = m_timeline;
     m_timeline = WTF::switchOn(source,
         [](const CSS::Keyword::None&) -> RefPtr<AnimationTimeline> {
             return nullptr;
@@ -140,6 +141,9 @@ void TimelineTrigger::setSource(const Style::SingleAnimationTimeline& source)
         }
     );
 
+    if (m_timeline != previousTimeline)
+        timelineDidChange();
+
     if (m_source == source)
         return;
 
@@ -163,6 +167,7 @@ void TimelineTrigger::resolveNamedSource()
         return;
 
     m_timeline = WTF::move(namedSourceTimeline);
+    timelineDidChange();
     scheduleUpdate();
 }
 
@@ -175,6 +180,29 @@ void TimelineTrigger::scheduleUpdate() const
             documentTimeline->scheduleUpdateForTriggeredAnimation();
     }
 }
+
+void TimelineTrigger::timelineDidChange() const
+{
+    for (Ref animation : animations())
+        animation->triggerTimelineDidChange();
+}
+
+#if ENABLE(THREADED_ANIMATIONS)
+bool TimelineTrigger::canBeEvaluatedRemotely() const
+{
+    // The remote layer tree can only evaluate the ranges of a trigger whose source is
+    // a scroll or view timeline that can itself be accelerated.
+    RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(m_timeline);
+    if (!scrollTimeline)
+        return false;
+
+    RefPtr source = scrollTimeline->source();
+    if (!source || !protect(source->document().settings())->threadedScrollDrivenAnimationsEnabled())
+        return false;
+
+    return scrollTimeline->canBeAccelerated();
+}
+#endif
 
 void TimelineTrigger::update()
 {

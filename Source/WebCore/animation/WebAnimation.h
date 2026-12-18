@@ -171,6 +171,10 @@ public:
     bool isHeldAtStartByTrigger() const;
     bool isTriggerDisarmed() const { return m_isTriggerDisarmed; }
     void triggerDidTransition(AnimationTriggerTransition);
+    void triggerTimelineDidChange();
+#if ENABLE(THREADED_ANIMATIONS)
+    bool isAwaitingRemoteTrigger() const;
+#endif
 
     bool needsTick() const;
     enum class ShouldDispatchProgressEvent : bool { No, Yes };
