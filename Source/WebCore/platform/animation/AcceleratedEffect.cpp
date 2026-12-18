@@ -40,10 +40,12 @@
 #include "LayoutSize.h"
 #include "RotateTransformOperation.h"
 #include "ScaleTransformOperation.h"
+#include "ScrollTimeline.h"
 #include "Settings.h"
 #include "StyleInterpolation.h"
 #include "StyleOffsetRotate.h"
 #include "StyleOriginatedAnimation.h"
+#include "TimelineTrigger.h"
 #include "TranslateTransformOperation.h"
 #include "WebAnimation.h"
 #include "WebAnimationTypes.h"
@@ -189,9 +191,9 @@ Ref<AcceleratedEffect> AcceleratedEffect::create(const KeyframeEffect& effect, c
     return acceleratedEffect;
 }
 
-Ref<AcceleratedEffect> AcceleratedEffect::create(AnimationEffectTiming timing, TimelineIdentifier&& timelineIdentifier, Vector<Keyframe>&& keyframes, WebAnimationType type, CompositeOperation composite, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, OptionSet<WebCore::AcceleratedEffectProperty>&& animatedProperties, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime)
+Ref<AcceleratedEffect> AcceleratedEffect::create(AnimationEffectTiming timing, TimelineIdentifier&& timelineIdentifier, Vector<Keyframe>&& keyframes, WebAnimationType type, CompositeOperation composite, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, OptionSet<WebCore::AcceleratedEffectProperty>&& animatedProperties, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime, std::optional<Trigger>&& trigger)
 {
-    return adoptRef(*new AcceleratedEffect(WTF::move(timing), WTF::move(timelineIdentifier), WTF::move(keyframes), type, composite, WTF::move(defaultKeyframeTimingFunction), WTF::move(animatedProperties), paused, playbackRate, startTime, holdTime));
+    return adoptRef(*new AcceleratedEffect(WTF::move(timing), WTF::move(timelineIdentifier), WTF::move(keyframes), type, composite, WTF::move(defaultKeyframeTimingFunction), WTF::move(animatedProperties), paused, playbackRate, startTime, holdTime, WTF::move(trigger)));
 }
 
 Ref<AcceleratedEffect> AcceleratedEffect::clone() const
@@ -207,7 +209,9 @@ Ref<AcceleratedEffect> AcceleratedEffect::clone() const
     auto clonedAnimatedProperties = m_animatedProperties;
     auto clonedIdentifier = m_timelineIdentifier;
 
-    return AcceleratedEffect::create(m_timing, WTF::move(clonedIdentifier), WTF::move(clonedKeyframes), m_animationType, m_compositeOperation, WTF::move(clonedDefaultKeyframeTimingFunction), WTF::move(clonedAnimatedProperties), m_paused, m_playbackRate, m_startTime, m_holdTime);
+    auto clonedTrigger = m_trigger;
+
+    return AcceleratedEffect::create(m_timing, WTF::move(clonedIdentifier), WTF::move(clonedKeyframes), m_animationType, m_compositeOperation, WTF::move(clonedDefaultKeyframeTimingFunction), WTF::move(clonedAnimatedProperties), m_paused, m_playbackRate, m_startTime, m_holdTime, WTF::move(clonedTrigger));
 }
 
 Ref<AcceleratedEffect> AcceleratedEffect::copyWithProperties(OptionSet<AcceleratedEffectProperty>& propertyFilter) const
@@ -238,6 +242,18 @@ AcceleratedEffect::AcceleratedEffect(const KeyframeEffect& effect, const IntRect
         if (RefPtr styleAnimation = dynamicDowncast<StyleOriginatedAnimation>(*animation)) {
             if (RefPtr defaultKeyframeTimingFunction = styleAnimation->backingAnimationTimingFunction())
                 lazyInitialize(m_defaultKeyframeTimingFunction, defaultKeyframeTimingFunction.releaseNonNull());
+        }
+        if (effect.isAwaitingRemoteTrigger()) {
+            Ref trigger = downcast<TimelineTrigger>(*animation->trigger());
+            Ref triggerTimeline = downcast<ScrollTimeline>(*trigger->timeline());
+            auto activationInterval = triggerTimeline->intervalForAttachmentRange(trigger->activationRange());
+            m_triggerTimeline = triggerTimeline->acceleratedRepresentation();
+            m_trigger = Trigger {
+                triggerTimeline->acceleratedTimelineIdentifier(),
+                activationInterval.first,
+                activationInterval.second,
+                animation->triggerActions().first
+            };
         }
     }
 
@@ -290,7 +306,7 @@ AcceleratedEffect::AcceleratedEffect(const KeyframeEffect& effect, const IntRect
     m_animatedProperties.remove(disallowedProperties);
 }
 
-AcceleratedEffect::AcceleratedEffect(AnimationEffectTiming timing, TimelineIdentifier&& timelineIdentifier, Vector<Keyframe>&& keyframes, WebAnimationType type, CompositeOperation composite, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, OptionSet<WebCore::AcceleratedEffectProperty>&& animatedProperties, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime)
+AcceleratedEffect::AcceleratedEffect(AnimationEffectTiming timing, TimelineIdentifier&& timelineIdentifier, Vector<Keyframe>&& keyframes, WebAnimationType type, CompositeOperation composite, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, OptionSet<WebCore::AcceleratedEffectProperty>&& animatedProperties, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime, std::optional<Trigger>&& trigger)
     : m_timing(timing)
     , m_timelineIdentifier(WTF::move(timelineIdentifier))
     , m_keyframes(WTF::move(keyframes))
@@ -302,6 +318,7 @@ AcceleratedEffect::AcceleratedEffect(AnimationEffectTiming timing, TimelineIdent
     , m_playbackRate(playbackRate)
     , m_startTime(startTime)
     , m_holdTime(holdTime)
+    , m_trigger(WTF::move(trigger))
 {
 }
 
@@ -317,6 +334,8 @@ AcceleratedEffect::AcceleratedEffect(const AcceleratedEffect& source, OptionSet<
     m_playbackRate = source.m_playbackRate;
     m_startTime = source.m_startTime;
     m_holdTime = source.m_holdTime;
+    m_trigger = source.m_trigger;
+    m_triggerTimeline = source.m_triggerTimeline;
 
     for (auto& srcKeyframe : source.m_keyframes) {
         auto& animatedProperties = srcKeyframe.animatedProperties();

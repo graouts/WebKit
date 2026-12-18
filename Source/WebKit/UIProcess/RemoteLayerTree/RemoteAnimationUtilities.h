@@ -31,6 +31,7 @@
 
 namespace WebCore {
 enum class AcceleratedEffectProperty : uint16_t;
+enum class AnimationTriggerAction : uint8_t;
 enum class CompositeOperation : uint8_t;
 struct AcceleratedEffectValues;
 struct AnimationEffectTiming;
@@ -41,6 +42,7 @@ class WebAnimationTime;
 namespace WebKit {
 
 String toStringForTesting(WebCore::AcceleratedEffectProperty);
+String toStringForTesting(WebCore::AnimationTriggerAction);
 Ref<JSON::Value> toJSONForTesting(std::optional<WebCore::WebAnimationTime>);
 Ref<JSON::Value> toJSONForTesting(std::optional<WebCore::CompositeOperation>);
 Ref<JSON::Value> toJSONForTesting(const RefPtr<WebCore::TimingFunction>&);

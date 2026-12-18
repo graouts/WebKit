@@ -5814,6 +5814,13 @@ const AcceleratedEffectStack* RenderLayerBacking::acceleratedEffectStack() const
     return m_graphicsLayer->acceleratedEffectStack();
 }
 
+static void addTimelines(HashSet<Ref<AcceleratedTimeline>>& timelines, const AcceleratedEffect& effect)
+{
+    timelines.add(Ref { *effect.timeline() });
+    if (RefPtr triggerTimeline = effect.triggerTimeline())
+        timelines.add(triggerTimeline.releaseNonNull());
+}
+
 void RenderLayerBacking::updateAcceleratedEffectsAndBaseValues(HashSet<Ref<AcceleratedTimeline>>& timelines)
 {
     CheckedRef renderer = this->renderer();
@@ -5911,7 +5918,7 @@ void RenderLayerBacking::updateAcceleratedEffectsAndBaseValues(HashSet<Ref<Accel
                 }
                 if (acceleratedProperties.contains(AcceleratedEffectProperty::Filter))
                     filterEffects.append(std::pair { acceleratedEffect, Ref { *effect } });
-                effectTimelines.add(Ref { *acceleratedEffect->timeline() });
+                addTimelines(effectTimelines, acceleratedEffect);
                 acceleratedEffects.append(WTF::move(acceleratedEffect));
             }
         }
@@ -5930,7 +5937,7 @@ void RenderLayerBacking::updateAcceleratedEffectsAndBaseValues(HashSet<Ref<Accel
         });
         effectTimelines.clear();
         for (auto& acceleratedEffect : acceleratedEffects)
-            effectTimelines.add(Ref { *acceleratedEffect->timeline() });
+            addTimelines(effectTimelines, acceleratedEffect);
     }
 
     // If all of the effects in the stack are either idle, paused or filling, then the

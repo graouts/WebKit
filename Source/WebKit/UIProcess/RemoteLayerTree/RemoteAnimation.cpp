@@ -36,15 +36,17 @@ namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteAnimation);
 
-Ref<RemoteAnimation> RemoteAnimation::create(const WebCore::AcceleratedEffect& effect, const RemoteAnimationTimeline& timeline)
+Ref<RemoteAnimation> RemoteAnimation::create(const WebCore::AcceleratedEffect& effect, const RemoteAnimationTimeline& timeline, const RemoteProgressBasedTimeline* triggerTimeline)
 {
-    return adoptRef(*new RemoteAnimation(effect, timeline));
+    return adoptRef(*new RemoteAnimation(effect, timeline, triggerTimeline));
 }
 
-RemoteAnimation::RemoteAnimation(const WebCore::AcceleratedEffect& effect, const RemoteAnimationTimeline& timeline)
+RemoteAnimation::RemoteAnimation(const WebCore::AcceleratedEffect& effect, const RemoteAnimationTimeline& timeline, const RemoteProgressBasedTimeline* triggerTimeline)
     : m_effect(effect)
     , m_timeline(timeline)
+    , m_triggerTimeline(triggerTimeline)
 {
+    ASSERT_IMPLIES(m_triggerTimeline, m_effect->trigger());
 }
 
 void RemoteAnimation::apply(WebCore::AcceleratedEffectValues& values, Seconds timeOffset)
@@ -99,6 +101,14 @@ Ref<JSON::Object> RemoteAnimation::toJSONForTesting() const
     object->setObject("timeline"_s, m_timeline->toJSONForTesting());
     if (auto progress = resolvedTiming.transformedProgress)
         object->setDouble("progress"_s, *progress);
+    if (auto& trigger = m_effect->trigger(); trigger && m_triggerTimeline) {
+        Ref triggerObject = JSON::Object::create();
+        triggerObject->setObject("timeline"_s, m_triggerTimeline->toJSONForTesting());
+        triggerObject->setValue("activationRangeStart"_s, WebKit::toJSONForTesting(trigger->activationRangeStart));
+        triggerObject->setValue("activationRangeEnd"_s, WebKit::toJSONForTesting(trigger->activationRangeEnd));
+        triggerObject->setString("activationAction"_s, toStringForTesting(trigger->activationAction).impl());
+        object->setObject("trigger"_s, WTF::move(triggerObject));
+    }
     return object;
 }
 

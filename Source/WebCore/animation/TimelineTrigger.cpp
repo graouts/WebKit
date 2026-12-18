@@ -226,6 +226,21 @@ void TimelineTrigger::update()
         return true;
     };
 
+#if ENABLE(THREADED_ANIMATIONS)
+    // The activation range is uploaded to the remote layer tree with the effects of animations awaiting
+    // this trigger as an interval of the timeline, which may change as the timeline's metrics change.
+    if (RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(timeline)) {
+        auto activationInterval = scrollTimeline->intervalForAttachmentRange(m_activationRange);
+        auto previousActivationInterval = std::exchange(m_activationInterval, activationInterval);
+        if (previousActivationInterval && *previousActivationInterval != activationInterval) {
+            for (Ref animation : animations()) {
+                if (animation->isAwaitingRemoteTrigger())
+                    animation->triggerTimelineDidChange();
+            }
+        }
+    }
+#endif
+
     // The trigger activates upon entering its activation range and deactivates upon exiting its active
     // range, which is always a superset of the activation range.
     auto isWithinActivationRange = contains(m_activationRange);

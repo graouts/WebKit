@@ -28,6 +28,7 @@
 #if ENABLE(THREADED_ANIMATIONS)
 
 #include "RemoteAnimationTimeline.h"
+#include "RemoteProgressBasedTimeline.h"
 #include <WebCore/AcceleratedEffect.h>
 #include <WebCore/WebAnimationTime.h>
 #include <wtf/JSONValues.h>
@@ -39,9 +40,10 @@ namespace WebKit {
 class RemoteAnimation : public RefCounted<RemoteAnimation> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteAnimation);
 public:
-    static Ref<RemoteAnimation> create(const WebCore::AcceleratedEffect&, const RemoteAnimationTimeline&);
+    static Ref<RemoteAnimation> create(const WebCore::AcceleratedEffect&, const RemoteAnimationTimeline&, const RemoteProgressBasedTimeline* triggerTimeline);
 
     const RemoteAnimationTimeline& timeline() const LIFETIME_BOUND { return m_timeline.get(); }
+    const RemoteProgressBasedTimeline* triggerTimeline() const { return m_triggerTimeline.get(); }
 
     const OptionSet<WebCore::AcceleratedEffectProperty>& animatedProperties() const LIFETIME_BOUND { return m_effect->animatedProperties(); }
     const Vector<WebCore::AcceleratedEffect::Keyframe>& keyframes() const LIFETIME_BOUND { return m_effect->keyframes(); }
@@ -53,10 +55,11 @@ public:
     Ref<JSON::Object> toJSONForTesting() const;
 
 private:
-    RemoteAnimation(const WebCore::AcceleratedEffect&, const RemoteAnimationTimeline&);
+    RemoteAnimation(const WebCore::AcceleratedEffect&, const RemoteAnimationTimeline&, const RemoteProgressBasedTimeline* triggerTimeline);
 
     const Ref<const WebCore::AcceleratedEffect> m_effect;
     const Ref<const RemoteAnimationTimeline> m_timeline;
+    const RefPtr<const RemoteProgressBasedTimeline> m_triggerTimeline;
 };
 
 } // namespace WebKit

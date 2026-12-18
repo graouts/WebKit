@@ -5000,6 +5000,26 @@ header: <WebCore/AcceleratedEffect.h>
     OptionSet<WebCore::AcceleratedEffectProperty> animatedProperties();
 };
 
+header: <WebCore/AnimationTriggerAction.h>
+enum class WebCore::AnimationTriggerAction : uint8_t {
+    Play,
+    Pause,
+    Reset,
+    PlayOnce,
+    PlayForwards,
+    PlayBackwards,
+    Replay,
+    None
+};
+
+header: <WebCore/AcceleratedEffect.h>
+[CustomHeader, Nested] struct WebCore::AcceleratedEffect::Trigger {
+    WebCore::TimelineIdentifier timelineIdentifier;
+    WebCore::WebAnimationTime activationRangeStart;
+    WebCore::WebAnimationTime activationRangeEnd;
+    WebCore::AnimationTriggerAction activationAction;
+};
+
 [RefCounted] class WebCore::AcceleratedEffect {
     WebCore::AnimationEffectTiming timing();
     [NotSerialized] RefPtr<WebCore::AcceleratedTimeline> timeline();
@@ -5013,6 +5033,8 @@ header: <WebCore/AcceleratedEffect.h>
     double playbackRate();
     std::optional<WebCore::WebAnimationTime> startTime();
     std::optional<WebCore::WebAnimationTime> holdTime();
+    std::optional<WebCore::AcceleratedEffect::Trigger> trigger();
+    [NotSerialized] RefPtr<WebCore::AcceleratedTimeline> triggerTimeline();
 };
 #endif // ENABLE(THREADED_ANIMATIONS)
 

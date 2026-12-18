@@ -35,6 +35,7 @@
 #import <WebCore/AcceleratedEffectOpacity.h>
 #import <WebCore/AcceleratedEffectValues.h>
 #import <WebCore/AnimationEffectTiming.h>
+#import <WebCore/AnimationTriggerAction.h>
 #import <WebCore/CompositeOperation.h>
 #import <WebCore/Matrix3DTransformOperation.h>
 #import <WebCore/MatrixTransformOperation.h>
@@ -82,6 +83,30 @@ String toStringForTesting(WebCore::AcceleratedEffectProperty property)
         ASSERT_NOT_REACHED();
         return emptyString();
     }
+}
+
+String toStringForTesting(WebCore::AnimationTriggerAction action)
+{
+    switch (action) {
+    case WebCore::AnimationTriggerAction::Play:
+        return "play"_s;
+    case WebCore::AnimationTriggerAction::Pause:
+        return "pause"_s;
+    case WebCore::AnimationTriggerAction::Reset:
+        return "reset"_s;
+    case WebCore::AnimationTriggerAction::PlayOnce:
+        return "play-once"_s;
+    case WebCore::AnimationTriggerAction::PlayForwards:
+        return "play-forwards"_s;
+    case WebCore::AnimationTriggerAction::PlayBackwards:
+        return "play-backwards"_s;
+    case WebCore::AnimationTriggerAction::Replay:
+        return "replay"_s;
+    case WebCore::AnimationTriggerAction::None:
+        return "none"_s;
+    }
+    ASSERT_NOT_REACHED();
+    return emptyString();
 }
 
 Ref<JSON::Value> toJSONForTesting(std::optional<WebCore::WebAnimationTime> time)

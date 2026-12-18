@@ -1,0 +1,4 @@
+
+PASS The trigger of an animation awaiting a trigger that can be evaluated remotely is uploaded to the remote layer tree.
+PASS The activation range of the trigger of an animation awaiting a trigger that can be evaluated remotely is updated in the remote layer tree.
+

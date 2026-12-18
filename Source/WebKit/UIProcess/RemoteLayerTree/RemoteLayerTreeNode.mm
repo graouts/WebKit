@@ -460,7 +460,11 @@ void RemoteLayerTreeNode::setAcceleratedEffectsAndBaseValues(const WebCore::Acce
         TimelineID timelineID { effect->timelineIdentifier(), m_layerID.processIdentifier() };
         RefPtr timeline = host.timeline(timelineID);
         RELEASE_ASSERT(timeline, "Remote layer tree animations should have a pre-registered timeline.");
-        return RemoteAnimation::create(Ref { effect }.get(), *timeline);
+        // The remote layer tree only evaluates the trigger of an animation if its timeline is a registered progress-based timeline.
+        RefPtr<const RemoteProgressBasedTimeline> triggerTimeline;
+        if (auto& trigger = effect->trigger())
+            triggerTimeline = dynamicDowncast<RemoteProgressBasedTimeline>(host.timeline({ trigger->timelineIdentifier, m_layerID.processIdentifier() }));
+        return RemoteAnimation::create(Ref { effect }.get(), *timeline, triggerTimeline.get());
     }), baseValues.clone(), layer.get().bounds, host.remotelyTriggerAnimationsEnabled() ? RemoteAnimationStack::PausedAnimationsAreTimeBased::No : RemoteAnimationStack::PausedAnimationsAreTimeBased::Yes);
     m_animationStack = animationStack.copyRef();
 

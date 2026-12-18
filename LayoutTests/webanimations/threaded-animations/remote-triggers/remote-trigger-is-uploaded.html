@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<body>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<script src="../threaded-animations-utils.js"></script>
+<style>
+
+body {
+    height: 3000px;
+}
+
+@keyframes fade {
+    from { opacity: 0.25 }
+    to { opacity: 1 }
+}
+
+.subject {
+    position: absolute;
+    left: 0;
+    top: 1500px;
+    width: 100px;
+    height: 100px;
+}
+
+.target {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100px;
+    background-color: black;
+    animation: fade 1000s linear;
+    animation-trigger: --trigger play;
+}
+
+</style>
+<script>
+
+const presentationUpdate = async () => {
+    await threadedAnimationsCommit();
+    await UIHelper.ensurePresentationUpdate();
+};
+
+const createElement = (test, className) => {
+    const element = document.createElement("div");
+    element.className = className;
+    document.body.appendChild(element);
+    test.add_cleanup(() => element.remove());
+    return element;
+};
+
+const setUp = async (test, timelineTrigger) => {
+    test.add_cleanup(async () => {
+        window.scrollTo(0, 0);
+        await presentationUpdate();
+    });
+
+    const subject = createElement(test, "subject");
+    subject.style.timelineTrigger = timelineTrigger;
+    const target = createElement(test, "target");
+
+    const animation = target.getAnimations()[0];
+    await animationAcceleration(animation);
+    await presentationUpdate();
+    assert_equals(animation.playState, "paused", "The animation awaits its trigger");
+    return { subject, target, animation };
+};
+
+const remoteTrigger = async target => {
+    const remoteAnimationStack = await UIHelper.remoteAnimationStackForElement(target);
+    assert_equals(remoteAnimationStack?.animations?.length, 1, "The animation is in the remote layer tree");
+    return remoteAnimationStack.animations[0].trigger;
+};
+
+promise_test(async test => {
+    const { target, animation } = await setUp(test, "--trigger view()");
+
+    const trigger = await remoteTrigger(target);
+    assert_not_equals(trigger, undefined, "The animation has a trigger in the remote layer tree");
+    assert_equals(trigger.activationAction, "play", "The activation action is uploaded");
+    assert_equals(parseFloat(trigger.activationRangeStart), 0, "The activation range starts at the start of the timeline");
+    assert_equals(parseFloat(trigger.activationRangeEnd), 100, "The activation range ends at the end of the timeline");
+    assert_true(trigger.timeline.duration.endsWith("%"), "The trigger timeline is progress-based");
+    assert_less_than(parseFloat(trigger.timeline.currentTime), 0, "The trigger timeline is before its start");
+
+    // Scrolling the page without reaching the activation range updates the trigger timeline in the remote layer tree.
+    const initialCurrentTime = parseFloat(trigger.timeline.currentTime);
+    window.scrollTo(0, 500);
+    await presentationUpdate();
+    assert_equals(animation.playState, "paused", "The animation still awaits its trigger");
+    const triggerAfterScroll = await remoteTrigger(target);
+    assert_equals(triggerAfterScroll.timeline.identifier, trigger.timeline.identifier, "The trigger timeline is preserved");
+    assert_greater_than(parseFloat(triggerAfterScroll.timeline.currentTime), initialCurrentTime, "The trigger timeline current time is updated as the page scrolls");
+}, "The trigger of an animation awaiting a trigger that can be evaluated remotely is uploaded to the remote layer tree.");
+
+promise_test(async test => {
+    const { subject, target, animation } = await setUp(test, "--trigger view() 150px 200px");
+
+    // The cover range spans the viewport height and the subject height.
+    const intervalPercentages = () => {
+        const coverRange = innerHeight + subject.offsetHeight;
+        return [150 / coverRange * 100, 200 / coverRange * 100];
+    };
+
+    let trigger = await remoteTrigger(target);
+    let [expectedStart, expectedEnd] = intervalPercentages();
+    assert_approx_equals(parseFloat(trigger.activationRangeStart), expectedStart, 0.01, "The activation range start is uploaded as a percentage of the timeline");
+    assert_approx_equals(parseFloat(trigger.activationRangeEnd), expectedEnd, 0.01, "The activation range end is uploaded as a percentage of the timeline");
+
+    // Changing the subject's height changes the cover range and thus the activation range interval,
+    // which is refreshed as the trigger is updated, for instance when the page scrolls.
+    subject.style.height = "300px";
+    window.scrollTo(0, 10);
+    await presentationUpdate();
+    assert_equals(animation.playState, "paused", "The animation still awaits its trigger");
+
+    trigger = await remoteTrigger(target);
+    [expectedStart, expectedEnd] = intervalPercentages();
+    assert_approx_equals(parseFloat(trigger.activationRangeStart), expectedStart, 0.01, "The updated activation range start is uploaded");
+    assert_approx_equals(parseFloat(trigger.activationRangeEnd), expectedEnd, 0.01, "The updated activation range end is uploaded");
+}, "The activation range of the trigger of an animation awaiting a trigger that can be evaluated remotely is updated in the remote layer tree.");
+
+</script>
+</body>

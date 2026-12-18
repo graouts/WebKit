@@ -30,6 +30,7 @@
 #include <WebCore/AcceleratedEffectValues.h>
 #include <WebCore/AcceleratedTimeline.h>
 #include <WebCore/AnimationEffectTiming.h>
+#include <WebCore/AnimationTriggerAction.h>
 #include <WebCore/CompositeOperation.h>
 #include <WebCore/KeyframeInterpolation.h>
 #include <WebCore/TimingFunction.h>
@@ -74,8 +75,16 @@ public:
         OptionSet<AcceleratedEffectProperty> m_animatedProperties;
     };
 
+    // The trigger an animation awaits, when the remote layer tree can evaluate it and run its activation action.
+    struct Trigger {
+        TimelineIdentifier timelineIdentifier;
+        WebAnimationTime activationRangeStart;
+        WebAnimationTime activationRangeEnd;
+        AnimationTriggerAction activationAction;
+    };
+
     static Ref<AcceleratedEffect> create(const KeyframeEffect&, const IntRect&, const AcceleratedEffectValues&, OptionSet<AcceleratedEffectProperty>&);
-    WEBCORE_EXPORT static Ref<AcceleratedEffect> create(AnimationEffectTiming, TimelineIdentifier&&, Vector<Keyframe>&&, WebAnimationType, CompositeOperation, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, OptionSet<AcceleratedEffectProperty>&&, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime);
+    WEBCORE_EXPORT static Ref<AcceleratedEffect> create(AnimationEffectTiming, TimelineIdentifier&&, Vector<Keyframe>&&, WebAnimationType, CompositeOperation, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, OptionSet<AcceleratedEffectProperty>&&, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime, std::optional<Trigger>&&);
 
     virtual ~AcceleratedEffect() = default;
 
@@ -101,6 +110,8 @@ public:
     double playbackRate() const { return m_playbackRate; }
     std::optional<WebAnimationTime> startTime() const { return m_startTime; }
     std::optional<WebAnimationTime> holdTime() const { return m_holdTime; }
+    const std::optional<Trigger>& trigger() const LIFETIME_BOUND { return m_trigger; }
+    const RefPtr<AcceleratedTimeline>& triggerTimeline() const LIFETIME_BOUND { return m_triggerTimeline; }
 
     const OptionSet<AcceleratedEffectProperty>& disallowedProperties() const LIFETIME_BOUND { return m_disallowedProperties; }
     const OptionSet<AcceleratedEffectProperty>& replacedProperties() const LIFETIME_BOUND { return m_replacedProperties; }
@@ -123,7 +134,7 @@ public:
 
 private:
     AcceleratedEffect(const KeyframeEffect&, const IntRect&, const OptionSet<AcceleratedEffectProperty>&);
-    explicit AcceleratedEffect(AnimationEffectTiming, TimelineIdentifier&&, Vector<Keyframe>&&, WebAnimationType, CompositeOperation, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, OptionSet<AcceleratedEffectProperty>&&, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime);
+    explicit AcceleratedEffect(AnimationEffectTiming, TimelineIdentifier&&, Vector<Keyframe>&&, WebAnimationType, CompositeOperation, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, OptionSet<AcceleratedEffectProperty>&&, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime, std::optional<Trigger>&&);
     explicit AcceleratedEffect(const AcceleratedEffect&, OptionSet<AcceleratedEffectProperty>&);
 
     void validateFilters(const AcceleratedEffectValues& baseValues, OptionSet<AcceleratedEffectProperty>&);
@@ -156,6 +167,8 @@ private:
     double m_playbackRate { 1 };
     std::optional<WebAnimationTime> m_startTime;
     std::optional<WebAnimationTime> m_holdTime;
+    std::optional<Trigger> m_trigger;
+    RefPtr<AcceleratedTimeline> m_triggerTimeline;
 };
 
 TextStream& operator<<(TextStream&, const AcceleratedEffect&);

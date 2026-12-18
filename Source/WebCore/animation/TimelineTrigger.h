@@ -92,6 +92,9 @@ private:
     ResolvableTimelineRange m_activationRange;
     ResolvableTimelineRange m_activeRange;
     Vector<Ref<TimelineTriggerRange>> m_ranges;
+#if ENABLE(THREADED_ANIMATIONS)
+    std::optional<std::pair<WebAnimationTime, WebAnimationTime>> m_activationInterval;
+#endif
 };
 
 } // namespace WebCore
