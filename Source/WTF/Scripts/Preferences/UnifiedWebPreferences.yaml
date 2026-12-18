@@ -5628,6 +5628,15 @@ RemoteSnapshottingPrintProcessEnabled:
     "PLATFORM(COCOA)": true
     default: false
 
+RemotelyTriggerAnimationsEnabled:
+  type: bool
+  status: testable
+  category: animation
+  humanReadableName: "Remotely Trigger Animations"
+  humanReadableDescription: "Trigger qualifying triggered animations on a separate thread"
+  condition: ENABLE(THREADED_ANIMATIONS)
+  defaultValue: false
+
 RemoveBackgroundEnabled:
   type: bool
   # FIXME: Change to "embedder" when there is a way to enable/disable embedder features from API tests.
