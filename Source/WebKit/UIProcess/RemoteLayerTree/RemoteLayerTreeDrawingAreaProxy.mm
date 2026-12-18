@@ -1369,12 +1369,13 @@ void RemoteLayerTreeDrawingAreaProxy::animationsWereAddedToNode(RemoteLayerTreeN
     }
 }
 
-void RemoteLayerTreeDrawingAreaProxy::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
+RefPtr<RemoteAnimationStack> RemoteLayerTreeDrawingAreaProxy::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
 {
     if (RefPtr page = this->page()) {
         if (RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy())
-            scrollingCoordinatorProxy->animationsWereRemovedFromNode(node);
+            return scrollingCoordinatorProxy->animationsWereRemovedFromNode(node);
     }
+    return nullptr;
 }
 
 void RemoteLayerTreeDrawingAreaProxy::updateTimelinesRegistration(WebCore::ProcessIdentifier processIdentifier, const WebCore::AcceleratedTimelinesUpdate& timelinesUpdate, MonotonicTime now)

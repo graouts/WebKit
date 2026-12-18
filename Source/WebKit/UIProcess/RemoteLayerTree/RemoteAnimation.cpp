@@ -45,8 +45,37 @@ RemoteAnimation::RemoteAnimation(const WebCore::AcceleratedEffect& effect, const
     : m_effect(effect)
     , m_timeline(timeline)
     , m_triggerTimeline(triggerTimeline)
+    , m_playbackState(effect.playbackState())
+    , m_triggerState(m_triggerTimeline ? TriggerState::AwaitingActivation : TriggerState::None)
 {
     ASSERT_IMPLIES(m_triggerTimeline, m_effect->trigger());
+}
+
+bool RemoteAnimation::updateTrigger()
+{
+    if (!isAwaitingTrigger())
+        return false;
+
+    ASSERT(m_triggerTimeline);
+    ASSERT(m_timeline->isMonotonic());
+    if (!m_effect->trigger()->isWithinActivationRange(m_triggerTimeline->currentTime()))
+        return false;
+
+    m_playbackState = m_effect->playbackStateAfterTriggerActivation(m_timeline->currentTime());
+    m_triggerState = TriggerState::Activated;
+    return true;
+}
+
+void RemoteAnimation::preserveTriggerActivation(const RemoteAnimation& replacedAnimation)
+{
+    if (!isAwaitingTrigger() || replacedAnimation.m_triggerState != TriggerState::Activated)
+        return;
+
+    if (m_effect->trigger()->animationIdentifier != replacedAnimation.m_effect->trigger()->animationIdentifier)
+        return;
+
+    m_playbackState = replacedAnimation.m_playbackState;
+    m_triggerState = TriggerState::Activated;
 }
 
 void RemoteAnimation::apply(WebCore::AcceleratedEffectValues& values, Seconds timeOffset)
@@ -56,13 +85,13 @@ void RemoteAnimation::apply(WebCore::AcceleratedEffectValues& values, Seconds ti
         if (auto time = timelineTime.time())
             timelineTime = WebCore::WebAnimationTime { *time + timeOffset };
     }
-    m_effect->apply(values, timelineTime, m_timeline->duration());
+    m_effect->apply(values, timelineTime, m_timeline->duration(), m_playbackState);
 }
 
 WebCore::AcceleratedEffect::TransformRelatedValueChanges RemoteAnimation::transformRelatedValueChanges(Seconds samplingIntervalDuration) const
 {
     if (m_timeline->isMonotonic())
-        return m_effect->transformRelatedValueChanges(m_timeline->currentTime(), m_timeline->duration(), samplingIntervalDuration);
+        return m_effect->transformRelatedValueChanges(m_timeline->currentTime(), m_timeline->duration(), samplingIntervalDuration, m_playbackState);
     return { };
 }
 
@@ -87,14 +116,14 @@ Ref<JSON::Object> RemoteAnimation::toJSONForTesting() const
         return convertedKeyframes;
     };
 
-    auto resolvedTiming = m_effect->resolvedTimingForTesting(m_timeline->currentTime(), m_timeline->duration());
+    auto resolvedTiming = m_effect->resolvedTimingForTesting(m_timeline->currentTime(), m_timeline->duration(), m_playbackState);
 
     Ref object = JSON::Object::create();
     object->setValue("composite"_s, WebKit::toJSONForTesting(m_effect->compositeOperation()));
-    object->setBoolean("paused"_s, m_effect->paused());
-    object->setDouble("playbackRate"_s, m_effect->playbackRate());
-    object->setValue("startTime"_s, WebKit::toJSONForTesting(m_effect->startTime()));
-    object->setValue("holdTime"_s, WebKit::toJSONForTesting(m_effect->holdTime()));
+    object->setBoolean("paused"_s, m_playbackState.paused);
+    object->setDouble("playbackRate"_s, m_playbackState.playbackRate);
+    object->setValue("startTime"_s, WebKit::toJSONForTesting(m_playbackState.startTime));
+    object->setValue("holdTime"_s, WebKit::toJSONForTesting(m_playbackState.holdTime));
     object->setArray("properties"_s, convertProperties(animatedProperties()));
     object->setArray("keyframes"_s, convertKeyframes(keyframes()));
     object->setObject("timing"_s, WebKit::toJSONForTesting(m_effect->timing()));
@@ -107,6 +136,7 @@ Ref<JSON::Object> RemoteAnimation::toJSONForTesting() const
         triggerObject->setValue("activationRangeStart"_s, WebKit::toJSONForTesting(trigger->activationRangeStart));
         triggerObject->setValue("activationRangeEnd"_s, WebKit::toJSONForTesting(trigger->activationRangeEnd));
         triggerObject->setString("activationAction"_s, toStringForTesting(trigger->activationAction).impl());
+        triggerObject->setBoolean("activated"_s, m_triggerState == TriggerState::Activated);
         object->setObject("trigger"_s, WTF::move(triggerObject));
     }
     return object;

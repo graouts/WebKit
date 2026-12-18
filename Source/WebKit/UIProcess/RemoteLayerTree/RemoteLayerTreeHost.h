@@ -103,7 +103,8 @@ public:
 
 #if ENABLE(THREADED_ANIMATIONS)
     void animationsWereAddedToNode(RemoteLayerTreeNode&);
-    void animationsWereRemovedFromNode(RemoteLayerTreeNode&);
+    // Returns the animation stack removed from the node if it was not held by the node itself.
+    RefPtr<RemoteAnimationStack> animationsWereRemovedFromNode(RemoteLayerTreeNode&);
     RefPtr<const RemoteAnimationTimeline> timeline(const TimelineID&) const;
     RefPtr<const RemoteAnimationStack> animationStackForNodeWithIDForTesting(WebCore::PlatformLayerIdentifier) const;
 #endif

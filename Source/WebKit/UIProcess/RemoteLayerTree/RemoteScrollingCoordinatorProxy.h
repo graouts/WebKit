@@ -169,7 +169,7 @@ public:
 
 #if ENABLE(THREADED_ANIMATIONS)
     virtual void animationsWereAddedToNode(RemoteLayerTreeNode&) { }
-    virtual void animationsWereRemovedFromNode(RemoteLayerTreeNode&) { }
+    virtual RefPtr<RemoteAnimationStack> animationsWereRemovedFromNode(RemoteLayerTreeNode&) { return nullptr; }
     virtual void updateTimelinesRegistration(WebCore::ProcessIdentifier, const WebCore::AcceleratedTimelinesUpdate&, MonotonicTime) { }
     virtual void removeTimelines(WebCore::ProcessIdentifier) { };
     virtual RefPtr<const RemoteAnimationTimeline> timeline(const TimelineID&) const { return nullptr; }
@@ -181,6 +181,7 @@ public:
     virtual bool hasVisibleMonotonicAnimations() const { return false; }
     virtual void setAnimatedContentVisibilityNeedsUpdate() { }
     virtual void updateAnimatedContentVisibilityIfNeeded() { }
+    virtual void updateAnimationTriggers() { }
 #endif
 
     String scrollingTreeAsText() const;

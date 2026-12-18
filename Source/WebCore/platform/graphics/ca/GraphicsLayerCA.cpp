@@ -2110,7 +2110,7 @@ bool GraphicsLayerCA::adjustCoverageRectForTransformAnimations(VisibleAndCoverag
     for (unsigned i = 0; evaluationTime && i < maximumEvaluationCount; ++i) {
         auto values = effectStack->baseValues().clone();
         for (auto& [effect, originTime] : transformEffectsAndOriginTimes)
-            effect->apply(values, evaluationTime->secondsSinceEpoch() - originTime, std::nullopt);
+            effect->apply(values, evaluationTime->secondsSinceEpoch() - originTime, std::nullopt, effect->playbackState());
         auto anticipatedTransform = values.computedTransformationMatrix(bounds);
         auto anticipatedState = state;
         auto anticipatedCoverageRect = computeVisibleAndCoverageRect(anticipatedState, accumulateTransform, RespectAnimatingTransforms, &anticipatedTransform).coverageRect;

@@ -211,7 +211,7 @@ Ref<AcceleratedEffect> AcceleratedEffect::clone() const
 
     auto clonedTrigger = m_trigger;
 
-    return AcceleratedEffect::create(m_timing, WTF::move(clonedIdentifier), WTF::move(clonedKeyframes), m_animationType, m_compositeOperation, WTF::move(clonedDefaultKeyframeTimingFunction), WTF::move(clonedAnimatedProperties), m_paused, m_playbackRate, m_startTime, m_holdTime, WTF::move(clonedTrigger));
+    return AcceleratedEffect::create(m_timing, WTF::move(clonedIdentifier), WTF::move(clonedKeyframes), m_animationType, m_compositeOperation, WTF::move(clonedDefaultKeyframeTimingFunction), WTF::move(clonedAnimatedProperties), m_playbackState.paused, m_playbackState.playbackRate, m_playbackState.startTime, m_playbackState.holdTime, WTF::move(clonedTrigger));
 }
 
 Ref<AcceleratedEffect> AcceleratedEffect::copyWithProperties(OptionSet<AcceleratedEffectProperty>& propertyFilter) const
@@ -233,12 +233,12 @@ AcceleratedEffect::AcceleratedEffect(const KeyframeEffect& effect, const IntRect
 
     ASSERT(effect.animation());
     if (RefPtr animation = effect.animation()) {
-        m_paused = animation->playState() == WebAnimation::PlayState::Paused;
-        m_playbackRate = animation->playbackRate();
+        m_playbackState.paused = animation->playState() == WebAnimation::PlayState::Paused;
+        m_playbackState.playbackRate = animation->playbackRate();
         ASSERT(!animation->pending());
         ASSERT(animation->holdTime() || animation->startTime());
-        m_holdTime = animation->holdTime();
-        m_startTime = animation->startTime();
+        m_playbackState.holdTime = animation->holdTime();
+        m_playbackState.startTime = animation->startTime();
         if (RefPtr styleAnimation = dynamicDowncast<StyleOriginatedAnimation>(*animation)) {
             if (RefPtr defaultKeyframeTimingFunction = styleAnimation->backingAnimationTimingFunction())
                 lazyInitialize(m_defaultKeyframeTimingFunction, defaultKeyframeTimingFunction.releaseNonNull());
@@ -249,6 +249,7 @@ AcceleratedEffect::AcceleratedEffect(const KeyframeEffect& effect, const IntRect
             auto activationInterval = triggerTimeline->intervalForAttachmentRange(trigger->activationRange());
             m_triggerTimeline = triggerTimeline->acceleratedRepresentation();
             m_trigger = Trigger {
+                animation->identifier(),
                 triggerTimeline->acceleratedTimelineIdentifier(),
                 activationInterval.first,
                 activationInterval.second,
@@ -314,10 +315,7 @@ AcceleratedEffect::AcceleratedEffect(AnimationEffectTiming timing, TimelineIdent
     , m_compositeOperation(composite)
     , m_defaultKeyframeTimingFunction(WTF::move(defaultKeyframeTimingFunction))
     , m_animatedProperties(WTF::move(animatedProperties))
-    , m_paused(paused)
-    , m_playbackRate(playbackRate)
-    , m_startTime(startTime)
-    , m_holdTime(holdTime)
+    , m_playbackState { paused, playbackRate, startTime, holdTime }
     , m_trigger(WTF::move(trigger))
 {
 }
@@ -330,10 +328,7 @@ AcceleratedEffect::AcceleratedEffect(const AcceleratedEffect& source, OptionSet<
     m_timing = source.m_timing;
     m_animationType = source.m_animationType;
     m_compositeOperation = source.m_compositeOperation;
-    m_paused = source.m_paused;
-    m_playbackRate = source.m_playbackRate;
-    m_startTime = source.m_startTime;
-    m_holdTime = source.m_holdTime;
+    m_playbackState = source.m_playbackState;
     m_trigger = source.m_trigger;
     m_triggerTimeline = source.m_triggerTimeline;
 
@@ -434,30 +429,72 @@ static void blend(AcceleratedEffectProperty property, AcceleratedEffectValues& o
     }
 }
 
-ResolvedEffectTiming AcceleratedEffect::resolvedTimingForTesting(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const
+ResolvedEffectTiming AcceleratedEffect::resolvedTimingForTesting(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, const PlaybackState& playbackState) const
 {
-    return resolvedTiming(timelineTime, timelineDuration);
+    return resolvedTiming(timelineTime, timelineDuration, playbackState);
 }
 
-ResolvedEffectTiming AcceleratedEffect::resolvedTiming(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const
+ResolvedEffectTiming AcceleratedEffect::resolvedTiming(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, const PlaybackState& playbackState) const
 {
-    ASSERT_IMPLIES(m_paused, m_holdTime);
-    ASSERT_IMPLIES(!m_paused, m_startTime);
+    ASSERT_IMPLIES(playbackState.paused, playbackState.holdTime);
+    ASSERT_IMPLIES(!playbackState.paused, playbackState.startTime);
 
     auto localTime = [&] {
-        if (m_paused)
-            return *m_holdTime;
-        return (timelineTime - *m_startTime) * m_playbackRate;
+        if (playbackState.paused)
+            return *playbackState.holdTime;
+        return (timelineTime - *playbackState.startTime) * playbackState.playbackRate;
     }();
 
     return m_timing.resolve({
         timelineTime,
         timelineDuration,
-        m_paused ? *m_holdTime : *m_startTime,
+        playbackState.paused ? *playbackState.holdTime : *playbackState.startTime,
         localTime,
         EndpointInclusiveActiveInterval::No,
-        m_playbackRate
+        playbackState.playbackRate
     });
+}
+
+bool AcceleratedEffect::Trigger::isWithinActivationRange(WebAnimationTime triggerTimelineTime) const
+{
+    // This matches how TimelineTrigger::update() determines whether a trigger activates.
+    return triggerTimelineTime >= activationRangeStart && triggerTimelineTime <= activationRangeEnd;
+}
+
+auto AcceleratedEffect::playbackStateAfterTriggerActivation(WebAnimationTime timelineTime) const -> PlaybackState
+{
+    // This matches WebAnimation::runTriggerAction() for an animation held paused until its trigger
+    // activates, for which only actions that play the animation can be run remotely.
+    ASSERT(m_trigger);
+    ASSERT(m_playbackState.paused && m_playbackState.holdTime && m_playbackState.playbackRate);
+
+    auto playbackState = m_playbackState;
+    switch (m_trigger->activationAction) {
+    case AnimationTriggerAction::Play:
+    case AnimationTriggerAction::PlayOnce:
+        break;
+    case AnimationTriggerAction::PlayForwards:
+        playbackState.playbackRate = std::abs(playbackState.playbackRate);
+        break;
+    case AnimationTriggerAction::PlayBackwards:
+        playbackState.playbackRate = -std::abs(playbackState.playbackRate);
+        break;
+    case AnimationTriggerAction::Replay:
+        playbackState.holdTime = playbackState.holdTime->matchingZero();
+        break;
+    case AnimationTriggerAction::Pause:
+    case AnimationTriggerAction::Reset:
+    case AnimationTriggerAction::None:
+        ASSERT_NOT_REACHED();
+        return playbackState;
+    }
+
+    // Playing the animation without rewinding it resolves its start time such that its current time
+    // remains its hold time.
+    playbackState.startTime = timelineTime - *playbackState.holdTime / playbackState.playbackRate;
+    playbackState.holdTime = std::nullopt;
+    playbackState.paused = false;
+    return playbackState;
 }
 
 auto AcceleratedEffect::transformRelatedStepsInterval(double iterationProgress) const -> std::optional<TransformRelatedStepsInterval>
@@ -518,10 +555,10 @@ std::optional<Seconds> AcceleratedEffect::timeUntilNextTransformRelatedStep(WebA
     // FIXME: it will be useful to make this function more general and use it to sparingly
     // schedule display links in the UI process in cases where the only monotonic animations
     // running are using steps() easing.
-    if (m_paused || !m_playbackRate)
+    if (m_playbackState.paused || !m_playbackState.playbackRate)
         return std::nullopt;
 
-    auto resolvedTiming = this->resolvedTiming(timelineTime, timelineDuration);
+    auto resolvedTiming = this->resolvedTiming(timelineTime, timelineDuration, m_playbackState);
     if (resolvedTiming.phase != AnimationEffectPhase::Active || !resolvedTiming.simpleIterationProgress)
         return std::nullopt;
 
@@ -533,16 +570,16 @@ std::optional<Seconds> AcceleratedEffect::timeUntilNextTransformRelatedStep(WebA
     if (!progressUntilNextStep)
         return std::nullopt;
 
-    return *iterationDuration * *progressUntilNextStep / std::abs(m_playbackRate);
+    return *iterationDuration * *progressUntilNextStep / std::abs(m_playbackState.playbackRate);
 }
 
-auto AcceleratedEffect::transformRelatedValueChanges(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration) const -> TransformRelatedValueChanges
+auto AcceleratedEffect::transformRelatedValueChanges(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration, const PlaybackState& playbackState) const -> TransformRelatedValueChanges
 {
     // Values don't change with time for progress-based timelines or paused effects.
-    if (timelineDuration || m_paused || !m_playbackRate || !animatesTransformRelatedProperty())
+    if (timelineDuration || playbackState.paused || !playbackState.playbackRate || !animatesTransformRelatedProperty())
         return { };
 
-    auto resolvedTiming = this->resolvedTiming(timelineTime, timelineDuration);
+    auto resolvedTiming = this->resolvedTiming(timelineTime, timelineDuration, playbackState);
     if (resolvedTiming.phase != AnimationEffectPhase::Active || !resolvedTiming.simpleIterationProgress || !resolvedTiming.currentIteration)
         return { };
 
@@ -551,12 +588,12 @@ auto AcceleratedEffect::transformRelatedValueChanges(WebAnimationTime timelineTi
         return { };
 
     if (auto stepsInterval = transformRelatedStepsInterval(*resolvedTiming.simpleIterationProgress)) {
-        auto intervalDuration = *iterationDuration * (stepsInterval->endProgress - stepsInterval->startProgress) / std::abs(m_playbackRate);
+        auto intervalDuration = *iterationDuration * (stepsInterval->endProgress - stepsInterval->startProgress) / std::abs(playbackState.playbackRate);
         return { .stepsPerSecond = stepsInterval->numberOfSteps / intervalDuration.seconds() };
     }
 
     auto offsetIsWithinCurrentIteration = [&](Seconds offset) {
-        auto resolvedTimingAtOffset = this->resolvedTiming(timelineTime + offset, timelineDuration);
+        auto resolvedTimingAtOffset = this->resolvedTiming(timelineTime + offset, timelineDuration, playbackState);
         return resolvedTimingAtOffset.phase == AnimationEffectPhase::Active
             && resolvedTimingAtOffset.currentIteration
             && *resolvedTimingAtOffset.currentIteration == *resolvedTiming.currentIteration;
@@ -570,9 +607,9 @@ auto AcceleratedEffect::transformRelatedValueChanges(WebAnimationTime timelineTi
     return { };
 }
 
-void AcceleratedEffect::apply(AcceleratedEffectValues& values, WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const
+void AcceleratedEffect::apply(AcceleratedEffectValues& values, WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, const PlaybackState& playbackState) const
 {
-    auto resolvedTiming = this->resolvedTiming(timelineTime, timelineDuration);
+    auto resolvedTiming = this->resolvedTiming(timelineTime, timelineDuration, playbackState);
     if (!resolvedTiming.transformedProgress)
         return;
 

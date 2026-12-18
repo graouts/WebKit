@@ -447,9 +447,11 @@ void RemoteLayerTreeNode::setAcceleratedEffectsAndBaseValues(const WebCore::Acce
     ASSERT_WITH_SECURITY_IMPLICATION(isUIThread());
 
     RetainPtr layer = this->layer();
-    if (RefPtr animationStack = m_animationStack)
-        animationStack->clear(layer.get());
-    host.animationsWereRemovedFromNode(*this);
+    RefPtr replacedAnimationStack = m_animationStack;
+    if (replacedAnimationStack)
+        replacedAnimationStack->clear(layer.get());
+    if (RefPtr removedAnimationStack = host.animationsWereRemovedFromNode(*this))
+        replacedAnimationStack = WTF::move(removedAnimationStack);
 
     if (effects.isEmpty()) {
         m_animationStack = nullptr;
@@ -466,6 +468,8 @@ void RemoteLayerTreeNode::setAcceleratedEffectsAndBaseValues(const WebCore::Acce
             triggerTimeline = dynamicDowncast<RemoteProgressBasedTimeline>(host.timeline({ trigger->timelineIdentifier, m_layerID.processIdentifier() }));
         return RemoteAnimation::create(Ref { effect }.get(), *timeline, triggerTimeline.get());
     }), baseValues.clone(), layer.get().bounds, host.remotelyTriggerAnimationsEnabled() ? RemoteAnimationStack::PausedAnimationsAreTimeBased::No : RemoteAnimationStack::PausedAnimationsAreTimeBased::Yes);
+    if (replacedAnimationStack)
+        animationStack->preserveTriggerActivations(*replacedAnimationStack);
     m_animationStack = animationStack.copyRef();
 
 #if PLATFORM(IOS_FAMILY)

@@ -69,6 +69,12 @@ public:
     void applyEffectsFromMainThread(PlatformLayer*, bool backdropRootIsOpaque) const;
 
     bool isDependentOnScrollingNodeWithID(WebCore::ScrollingNodeID) const;
+
+    bool hasAnimationsAwaitingTrigger() const { return m_hasAnimationsAwaitingTrigger; }
+    bool hasAnimationsAwaitingTriggerDependentOnScrollingNodeWithID(WebCore::ScrollingNodeID) const;
+    // Returns whether the trigger of any animation activated and played it.
+    bool updateTriggers();
+    void preserveTriggerActivations(const RemoteAnimationStack& replacedStack);
     bool hasTimeBasedAnimations() const { return m_hasTimeBasedAnimations; }
     bool hasTimeBasedTransformAnimations() const { return m_hasTimeBasedTransformAnimations; }
     bool hasProgressBasedAnimations() const { return m_hasProgressBasedAnimations; }
@@ -93,6 +99,7 @@ private:
     explicit RemoteAnimationStack(RemoteAnimations&&, WebCore::AcceleratedEffectValues&&, WebCore::FloatRect, PausedAnimationsAreTimeBased);
 
     WebCore::AcceleratedEffectValues computeValues() const;
+    void updateAnimationStateFlags();
 
 #if PLATFORM(MAC)
     const WebCore::FilterOperations* longestFilterList() const;
@@ -120,9 +127,11 @@ private:
     std::optional<WebCore::FilterOperations> m_lastAppliedFilter;
 #endif
 
+    PausedAnimationsAreTimeBased m_pausedAnimationsAreTimeBased;
     bool m_hasProgressBasedAnimations { false };
     bool m_hasTimeBasedAnimations { false };
     bool m_hasTimeBasedTransformAnimations { false };
+    bool m_hasAnimationsAwaitingTrigger { false };
     bool m_filtersAffectBackdrop { false };
 };
 

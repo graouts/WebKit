@@ -161,6 +161,8 @@ public:
     void setRangeEnd(Style::SingleAnimationRangeEnd&&, Style::ZoomFactor);
     const ResolvableTimelineRange& range() LIFETIME_BOUND { return m_timelineRange; }
 
+    WebAnimationIdentifier identifier() const { return m_identifier; }
+
     AnimationTrigger* trigger() const { return m_trigger.get(); }
     void setTrigger(RefPtr<AnimationTrigger>&&);
     virtual std::pair<AnimationTriggerAction, AnimationTriggerAction> triggerActions() const { return m_triggerActions; }
@@ -295,6 +297,7 @@ private:
 
     ResolvableTimelineRange m_timelineRange;
     RefPtr<AnimationTrigger> m_trigger;
+    const WebAnimationIdentifier m_identifier { WebAnimationIdentifier::generate() };
     std::pair<AnimationTriggerAction, AnimationTriggerAction> m_triggerActions { AnimationTriggerAction::None, AnimationTriggerAction::None };
 };
 

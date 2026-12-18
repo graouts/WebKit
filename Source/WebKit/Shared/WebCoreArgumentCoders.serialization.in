@@ -5014,6 +5014,7 @@ enum class WebCore::AnimationTriggerAction : uint8_t {
 
 header: <WebCore/AcceleratedEffect.h>
 [CustomHeader, Nested] struct WebCore::AcceleratedEffect::Trigger {
+    WebCore::WebAnimationIdentifier animationIdentifier;
     WebCore::TimelineIdentifier timelineIdentifier;
     WebCore::WebAnimationTime activationRangeStart;
     WebCore::WebAnimationTime activationRangeEnd;

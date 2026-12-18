@@ -717,11 +717,11 @@ void RemoteLayerTreeHost::animationsWereAddedToNode(RemoteLayerTreeNode& node)
     protect(drawingArea())->animationsWereAddedToNode(node);
 }
 
-void RemoteLayerTreeHost::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
+RefPtr<RemoteAnimationStack> RemoteLayerTreeHost::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
 {
     if (!isPrimary())
-        return;
-    protect(drawingArea())->animationsWereRemovedFromNode(node);
+        return nullptr;
+    return protect(drawingArea())->animationsWereRemovedFromNode(node);
 }
 
 RefPtr<const RemoteAnimationTimeline> RemoteLayerTreeHost::timeline(const TimelineID& timelineID) const

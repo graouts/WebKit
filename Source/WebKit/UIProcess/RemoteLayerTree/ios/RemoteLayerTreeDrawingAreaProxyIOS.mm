@@ -743,8 +743,12 @@ void RemoteLayerTreeDrawingAreaProxyIOS::didCommitLayerTree(IPC::Connection&, co
 {
 #if ENABLE(THREADED_ANIMATIONS)
     if (RefPtr page = this->page()) {
-        if (RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy())
+        if (RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy()) {
+            // The scroll position in the UI process may already be within the activation range of
+            // the triggers of animations committed while awaiting them.
+            scrollingCoordinatorProxy->updateAnimationTriggers();
             scrollingCoordinatorProxy->setAnimatedContentVisibilityNeedsUpdate();
+        }
     }
     updateDisplayRefreshCallbacksForMonotonicAnimations();
 #endif

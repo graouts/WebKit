@@ -75,12 +75,22 @@ public:
         OptionSet<AcceleratedEffectProperty> m_animatedProperties;
     };
 
+    struct PlaybackState {
+        bool paused { false };
+        double playbackRate { 1 };
+        std::optional<WebAnimationTime> startTime;
+        std::optional<WebAnimationTime> holdTime;
+    };
+
     // The trigger an animation awaits, when the remote layer tree can evaluate it and run its activation action.
     struct Trigger {
+        WebAnimationIdentifier animationIdentifier;
         TimelineIdentifier timelineIdentifier;
         WebAnimationTime activationRangeStart;
         WebAnimationTime activationRangeEnd;
         AnimationTriggerAction activationAction;
+
+        WEBCORE_EXPORT bool isWithinActivationRange(WebAnimationTime triggerTimelineTime) const;
     };
 
     static Ref<AcceleratedEffect> create(const KeyframeEffect&, const IntRect&, const AcceleratedEffectValues&, OptionSet<AcceleratedEffectProperty>&);
@@ -91,8 +101,11 @@ public:
     WEBCORE_EXPORT Ref<AcceleratedEffect> clone() const;
     WEBCORE_EXPORT Ref<AcceleratedEffect> copyWithProperties(OptionSet<AcceleratedEffectProperty>&) const;
 
-    WEBCORE_EXPORT void apply(AcceleratedEffectValues&, WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const;
-    WEBCORE_EXPORT ResolvedEffectTiming resolvedTimingForTesting(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const;
+    WEBCORE_EXPORT void apply(AcceleratedEffectValues&, WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, const PlaybackState&) const;
+    WEBCORE_EXPORT ResolvedEffectTiming resolvedTimingForTesting(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, const PlaybackState&) const;
+
+    // The playback state resulting from running the trigger's activation action at the provided timeline time.
+    WEBCORE_EXPORT PlaybackState playbackStateAfterTriggerActivation(WebAnimationTime timelineTime) const;
 
     void clearProperty(AcceleratedEffectProperty);
     NODELETE void makeForwardsFilling();
@@ -106,10 +119,11 @@ public:
     CompositeOperation compositeOperation() const final { return m_compositeOperation; }
     const RefPtr<TimingFunction>& defaultKeyframeTimingFunction() const LIFETIME_BOUND { return m_defaultKeyframeTimingFunction; }
     const OptionSet<AcceleratedEffectProperty>& animatedProperties() const LIFETIME_BOUND { return m_animatedProperties; }
-    bool paused() const { return m_paused; }
-    double playbackRate() const { return m_playbackRate; }
-    std::optional<WebAnimationTime> startTime() const { return m_startTime; }
-    std::optional<WebAnimationTime> holdTime() const { return m_holdTime; }
+    const PlaybackState& playbackState() const LIFETIME_BOUND { return m_playbackState; }
+    bool paused() const { return m_playbackState.paused; }
+    double playbackRate() const { return m_playbackState.playbackRate; }
+    std::optional<WebAnimationTime> startTime() const { return m_playbackState.startTime; }
+    std::optional<WebAnimationTime> holdTime() const { return m_playbackState.holdTime; }
     const std::optional<Trigger>& trigger() const LIFETIME_BOUND { return m_trigger; }
     const RefPtr<AcceleratedTimeline>& triggerTimeline() const LIFETIME_BOUND { return m_triggerTimeline; }
 
@@ -130,7 +144,7 @@ public:
         // Set if values change in discrete steps, as the number of steps per second.
         std::optional<double> stepsPerSecond { };
     };
-    WEBCORE_EXPORT TransformRelatedValueChanges transformRelatedValueChanges(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration) const;
+    WEBCORE_EXPORT TransformRelatedValueChanges transformRelatedValueChanges(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, Seconds samplingIntervalDuration, const PlaybackState&) const;
 
 private:
     AcceleratedEffect(const KeyframeEffect&, const IntRect&, const OptionSet<AcceleratedEffectProperty>&);
@@ -138,7 +152,7 @@ private:
     explicit AcceleratedEffect(const AcceleratedEffect&, OptionSet<AcceleratedEffectProperty>&);
 
     void validateFilters(const AcceleratedEffectValues& baseValues, OptionSet<AcceleratedEffectProperty>&);
-    ResolvedEffectTiming resolvedTiming(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration) const;
+    ResolvedEffectTiming resolvedTiming(WebAnimationTime timelineTime, std::optional<WebAnimationTime> timelineDuration, const PlaybackState&) const;
     std::optional<double> progressUntilNextTransformRelatedStep(double iterationProgress) const;
     struct TransformRelatedStepsInterval {
         int numberOfSteps;
@@ -163,10 +177,7 @@ private:
     OptionSet<AcceleratedEffectProperty> m_animatedProperties;
     OptionSet<AcceleratedEffectProperty> m_disallowedProperties;
     OptionSet<AcceleratedEffectProperty> m_replacedProperties;
-    bool m_paused { false };
-    double m_playbackRate { 1 };
-    std::optional<WebAnimationTime> m_startTime;
-    std::optional<WebAnimationTime> m_holdTime;
+    PlaybackState m_playbackState;
     std::optional<Trigger> m_trigger;
     RefPtr<AcceleratedTimeline> m_triggerTimeline;
 };

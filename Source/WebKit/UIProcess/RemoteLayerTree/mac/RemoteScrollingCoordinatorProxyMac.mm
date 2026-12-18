@@ -310,9 +310,9 @@ void RemoteScrollingCoordinatorProxyMac::animationsWereAddedToNode(RemoteLayerTr
     m_eventDispatcher->animationsWereAddedToNode(node);
 }
 
-void RemoteScrollingCoordinatorProxyMac::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
+RefPtr<RemoteAnimationStack> RemoteScrollingCoordinatorProxyMac::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
 {
-    m_eventDispatcher->animationsWereRemovedFromNode(node);
+    return m_eventDispatcher->animationsWereRemovedFromNode(node);
 }
 
 void RemoteScrollingCoordinatorProxyMac::updateTimelinesRegistration(WebCore::ProcessIdentifier processIdentifier, const WebCore::AcceleratedTimelinesUpdate& timelinesUpdate, MonotonicTime now)

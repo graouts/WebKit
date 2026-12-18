@@ -1,0 +1,3 @@
+
+PASS Animations awaiting a trigger are played by the remote layer tree when it activates even if the web process is busy.
+

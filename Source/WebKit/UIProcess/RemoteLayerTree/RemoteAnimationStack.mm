@@ -47,6 +47,7 @@ RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCor
     : m_animations(WTF::move(animations))
     , m_baseValues(WTF::move(baseValues))
     , m_bounds(bounds)
+    , m_pausedAnimationsAreTimeBased(pausedAnimationsAreTimeBased)
 {
     bool affectsFilter = false;
     bool affectsOpacity = false;
@@ -60,14 +61,13 @@ RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCor
         auto animationAffectsTransform = properties.containsAny(WebCore::transformRelatedAcceleratedProperties);
         affectsTransform = affectsTransform || animationAffectsTransform;
         m_hasProgressBasedAnimations = m_hasProgressBasedAnimations || animation->timeline().isProgressBased();
-        auto isTimeBased = animation->timeline().isMonotonic() && (pausedAnimationsAreTimeBased == PausedAnimationsAreTimeBased::Yes || !animation->isPaused());
-        m_hasTimeBasedAnimations = m_hasTimeBasedAnimations || isTimeBased;
-        m_hasTimeBasedTransformAnimations = m_hasTimeBasedTransformAnimations || (animationAffectsTransform && isTimeBased);
-        if (affectsFilter && affectsOpacity && affectsTransform && m_hasProgressBasedAnimations && m_hasTimeBasedAnimations && m_hasTimeBasedTransformAnimations)
+        if (affectsFilter && affectsOpacity && affectsTransform && m_hasProgressBasedAnimations)
             break;
     }
 
     ASSERT(affectsFilter || affectsOpacity || affectsTransform);
+
+    updateAnimationStateFlags();
 
 #if ASSERT_ENABLED
     if (affectsFilter) {
@@ -90,6 +90,54 @@ RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCor
         m_affectedLayerProperties.add(LayerProperty::Opacity);
     if (affectsTransform)
         m_affectedLayerProperties.add(LayerProperty::Transform);
+}
+
+void RemoteAnimationStack::updateAnimationStateFlags()
+{
+    m_hasTimeBasedAnimations = false;
+    m_hasTimeBasedTransformAnimations = false;
+    m_hasAnimationsAwaitingTrigger = false;
+
+    for (auto& animation : borrow(m_animations)) {
+        m_hasAnimationsAwaitingTrigger = m_hasAnimationsAwaitingTrigger || animation->isAwaitingTrigger();
+        auto isTimeBased = animation->timeline().isMonotonic() && (m_pausedAnimationsAreTimeBased == PausedAnimationsAreTimeBased::Yes || !animation->isPaused());
+        if (!isTimeBased)
+            continue;
+        m_hasTimeBasedAnimations = true;
+        m_hasTimeBasedTransformAnimations = m_hasTimeBasedTransformAnimations || animation->animatedProperties().containsAny(WebCore::transformRelatedAcceleratedProperties);
+    }
+}
+
+bool RemoteAnimationStack::updateTriggers()
+{
+    if (!m_hasAnimationsAwaitingTrigger)
+        return false;
+
+    // This may be called on the scrolling thread, so animations, which are not thread-safe ref-counted, are borrowed.
+    bool activatedTriggers = false;
+    for (auto& animation : borrow(m_animations)) {
+        if (animation->updateTrigger())
+            activatedTriggers = true;
+    }
+
+    if (activatedTriggers)
+        updateAnimationStateFlags();
+    return activatedTriggers;
+}
+
+void RemoteAnimationStack::preserveTriggerActivations(const RemoteAnimationStack& replacedStack)
+{
+    if (!m_hasAnimationsAwaitingTrigger)
+        return;
+
+    for (auto& animation : borrow(m_animations)) {
+        if (!animation->isAwaitingTrigger())
+            continue;
+        for (auto& replacedAnimation : borrow(replacedStack.m_animations))
+            animation->preserveTriggerActivation(replacedAnimation);
+    }
+
+    updateAnimationStateFlags();
 }
 
 #if PLATFORM(MAC)
@@ -353,6 +401,14 @@ bool RemoteAnimationStack::isDependentOnScrollingNodeWithID(WebCore::ScrollingNo
     return m_animations.containsIf([scrollingNodeID](auto& animation) {
         RefPtr progressBasedTimeline = dynamicDowncast<RemoteProgressBasedTimeline>(animation->timeline());
         return progressBasedTimeline && progressBasedTimeline->source() == scrollingNodeID;
+    });
+}
+
+bool RemoteAnimationStack::hasAnimationsAwaitingTriggerDependentOnScrollingNodeWithID(WebCore::ScrollingNodeID scrollingNodeID) const
+{
+    return m_hasAnimationsAwaitingTrigger && m_animations.containsIf([scrollingNodeID](auto& animation) {
+        RefPtr triggerTimeline = animation->triggerTimeline();
+        return animation->isAwaitingTrigger() && triggerTimeline && triggerTimeline->source() == scrollingNodeID;
     });
 }
 

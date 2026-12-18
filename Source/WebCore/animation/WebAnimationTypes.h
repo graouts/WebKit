@@ -31,6 +31,7 @@
 #include <wtf/BitSet.h>
 #include <wtf/HashMap.h>
 #include <wtf/Markable.h>
+#include <wtf/ObjectIdentifier.h>
 #include <wtf/OptionSet.h>
 #include <wtf/OrderedHashSet.h>
 #include <wtf/WeakPtr.h>
@@ -45,6 +46,9 @@ class CSSOMKeywordValue;
 class CSSTransition;
 class StyleOriginatedAnimation;
 class WebAnimation;
+
+struct WebAnimationIdentifierType;
+using WebAnimationIdentifier = ObjectIdentifier<WebAnimationIdentifierType>;
 
 enum class AnimationImpact : uint8_t {
     RequiresRecomposite     = 1 << 0,

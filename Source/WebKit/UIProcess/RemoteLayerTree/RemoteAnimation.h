@@ -47,7 +47,15 @@ public:
 
     const OptionSet<WebCore::AcceleratedEffectProperty>& animatedProperties() const LIFETIME_BOUND { return m_effect->animatedProperties(); }
     const Vector<WebCore::AcceleratedEffect::Keyframe>& keyframes() const LIFETIME_BOUND { return m_effect->keyframes(); }
-    bool isPaused() const { return m_effect->paused(); }
+    bool isPaused() const { return m_playbackState.paused; }
+
+    // Animations awaiting a trigger that the remote layer tree evaluates are played as soon as it activates.
+    bool isAwaitingTrigger() const { return m_triggerState == TriggerState::AwaitingActivation; }
+    // Returns whether the trigger activated and played the animation.
+    bool updateTrigger();
+    // The web process is not immediately aware that a trigger activated in the remote layer tree, so the
+    // animation it replaces may still be awaiting its trigger. It keeps playing in that case.
+    void preserveTriggerActivation(const RemoteAnimation& replacedAnimation);
 
     void apply(WebCore::AcceleratedEffectValues&, Seconds timeOffset = 0_s);
     WebCore::AcceleratedEffect::TransformRelatedValueChanges transformRelatedValueChanges(Seconds samplingIntervalDuration) const;
@@ -57,9 +65,13 @@ public:
 private:
     RemoteAnimation(const WebCore::AcceleratedEffect&, const RemoteAnimationTimeline&, const RemoteProgressBasedTimeline* triggerTimeline);
 
+    enum class TriggerState : uint8_t { None, AwaitingActivation, Activated };
+
     const Ref<const WebCore::AcceleratedEffect> m_effect;
     const Ref<const RemoteAnimationTimeline> m_timeline;
     const RefPtr<const RemoteProgressBasedTimeline> m_triggerTimeline;
+    WebCore::AcceleratedEffect::PlaybackState m_playbackState;
+    TriggerState m_triggerState;
 };
 
 } // namespace WebKit

@@ -78,7 +78,7 @@ public:
 
 #if ENABLE(THREADED_ANIMATIONS)
     void animationsWereAddedToNode(RemoteLayerTreeNode&) override WTF_IGNORES_THREAD_SAFETY_ANALYSIS;
-    void animationsWereRemovedFromNode(RemoteLayerTreeNode&) override;
+    RefPtr<RemoteAnimationStack> animationsWereRemovedFromNode(RemoteLayerTreeNode&) override;
     void updateTimelinesRegistration(WebCore::ProcessIdentifier, const WebCore::AcceleratedTimelinesUpdate&, MonotonicTime) override;
     void removeTimelines(WebCore::ProcessIdentifier) override;
     RefPtr<const RemoteAnimationTimeline> timeline(const TimelineID&) const override;
@@ -88,6 +88,7 @@ public:
     bool monotonicAnimationsWantHighFrameRate() const override;
     bool hasVisibleMonotonicAnimations() const override;
     void setAnimatedContentVisibilityNeedsUpdate() override { m_animationVisibility.setNeedsUpdate(); }
+    void updateAnimationTriggers() override;
     void updateAnimatedContentVisibilityIfNeeded() override;
 #endif
 
@@ -129,6 +130,7 @@ private:
     bool updateHighImpactMonotonicAnimations();
     void updateAnimationStacksDependentOnScrollingNode(const WebCore::ScrollingTreeScrollingNode&);
     void updateAnimationStacks(NOESCAPE const Function<bool(WebCore::PlatformLayerIdentifier, const RemoteAnimationStack&)>&);
+    void updateAnimationTriggers(NOESCAPE const Function<bool(const RemoteAnimationStack&)>&);
     void animatedContentGeometryMayHaveChanged();
 #endif
 

@@ -799,14 +799,16 @@ void RemoteLayerTreeEventDispatcher::animationsWereAddedToNode(RemoteLayerTreeNo
         m_rootLayer = scrollingCoordinator->layerTreeHost()->rootLayer();
 }
 
-void RemoteLayerTreeEventDispatcher::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
+RefPtr<RemoteAnimationStack> RemoteLayerTreeEventDispatcher::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
 {
     ASSERT(isMainRunLoop());
     assertIsHeld(m_animationLock);
-    if (auto animationStack = m_animationStacks.take(node.layerID()))
+    RefPtr animationStack = m_animationStacks.take(node.layerID());
+    if (animationStack)
         animationStack->clear(protect(node.layer()).get());
     m_animatedLayers.remove(node.layerID());
     m_animationVisibility.remove(node.layerID());
+    return animationStack;
 }
 
 void RemoteLayerTreeEventDispatcher::updateAnimatedContentVisibilityAfterCommit()
@@ -931,16 +933,37 @@ bool RemoteLayerTreeEventDispatcher::updateAnimations(AnimationStacksToUpdate an
 
     TraceScope scope(RemoteLayerTreeAnimationsUpdateStart, RemoteLayerTreeAnimationsUpdateEnd, m_animationStacks.size());
 
+    // Triggers depend on scroll positions so they are evaluated in every update, and animations
+    // they play start at the current time so monotonic timelines must be up to date beforehand.
+    bool hasAnimationsAwaitingTrigger = false;
+    for (auto& animationStack : m_animationStacks.values()) {
+        if (animationStack->hasAnimationsAwaitingTrigger()) {
+            hasAnimationsAwaitingTrigger = true;
+            break;
+        }
+    }
+
     // FIXME: Rather than using 'now' at the point this is called, we
     // should probably be using the timestamp of the (next?) display
     // link update or vblank refresh.
-    if (m_monotonicTimelineRegistry && animationStacksToUpdate == AnimationStacksToUpdate::All)
+    if (m_monotonicTimelineRegistry && (animationStacksToUpdate == AnimationStacksToUpdate::All || hasAnimationsAwaitingTrigger))
         m_monotonicTimelineRegistry->advanceCurrentTime(MonotonicTime::now());
+
+    bool activatedTriggers = false;
+    if (hasAnimationsAwaitingTrigger) {
+        for (auto& animationStack : m_animationStacks.values()) {
+            if (animationStack->updateTriggers())
+                activatedTriggers = true;
+        }
+    }
 
     bool monotonicAnimationsWantedHighFrameRate = monotonicAnimationsWantHighFrameRate();
     bool needsToStartOrStopDisplayLink = false;
-    if (animationStacksToUpdate == AnimationStacksToUpdate::All) {
+    if (animationStacksToUpdate == AnimationStacksToUpdate::All || activatedTriggers) {
         if (auto scrollingTree = this->scrollingTree(); scrollingTree && scrollingTree->hasRecentActivity())
+            m_animationVisibility.setNeedsUpdate();
+        // Animations played by their trigger may now need to be updated as the display refreshes.
+        if (activatedTriggers)
             m_animationVisibility.setNeedsUpdate();
         bool hadTimeBasedAnimationsThatMayBeVisible = m_animationVisibility.hasVisibleMonotonicAnimations();
         if (updateAnimatedContentVisibilityIfNeeded(ApplyEffectsToAnimationsThatBecameVisible::No) && hadTimeBasedAnimationsThatMayBeVisible != m_animationVisibility.hasVisibleMonotonicAnimations())

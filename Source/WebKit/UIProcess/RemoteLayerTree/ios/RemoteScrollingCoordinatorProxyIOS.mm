@@ -827,15 +827,59 @@ void RemoteScrollingCoordinatorProxyIOS::animationsWereAddedToNode(RemoteLayerTr
 
 void RemoteScrollingCoordinatorProxyIOS::progressBasedTimelinesWereUpdatedForNode(const WebCore::ScrollingTreeScrollingNode& node)
 {
+    auto scrollingNodeID = node.scrollingNodeID();
+    updateAnimationTriggers([scrollingNodeID](auto& animationStack) {
+        return animationStack.hasAnimationsAwaitingTriggerDependentOnScrollingNodeWithID(scrollingNodeID);
+    });
     updateAnimationStacksDependentOnScrollingNode(node);
     animatedContentGeometryMayHaveChanged();
 }
 
-void RemoteScrollingCoordinatorProxyIOS::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
+void RemoteScrollingCoordinatorProxyIOS::updateAnimationTriggers()
+{
+    updateAnimationTriggers([](auto& animationStack) {
+        return animationStack.hasAnimationsAwaitingTrigger();
+    });
+}
+
+void RemoteScrollingCoordinatorProxyIOS::updateAnimationTriggers(NOESCAPE const Function<bool(const RemoteAnimationStack&)>& predicate)
+{
+    auto& layerTreeHost = drawingAreaIOS().remoteLayerTreeHost();
+
+    Vector<Ref<RemoteAnimationStack>> animationStacks;
+    for (auto animatedNodeLayerID : m_animatedNodeLayerIDs) {
+        RefPtr animatedNode = layerTreeHost.nodeForID(animatedNodeLayerID);
+        if (!animatedNode)
+            continue;
+        if (RefPtr animationStack = animatedNode->animationStack(); animationStack && predicate(*animationStack))
+            animationStacks.append(animationStack.releaseNonNull());
+    }
+
+    if (animationStacks.isEmpty())
+        return;
+
+    // Animations played by their trigger start at the current time.
+    if (m_monotonicTimelineRegistry)
+        m_monotonicTimelineRegistry->advanceCurrentTime(MonotonicTime::now());
+
+    bool activatedTriggers = false;
+    for (auto& animationStack : animationStacks) {
+        if (animationStack->updateTriggers())
+            activatedTriggers = true;
+    }
+
+    // Animations played by their trigger may now need to be updated as the display refreshes.
+    if (activatedTriggers)
+        m_animationVisibility.setNeedsUpdate();
+}
+
+RefPtr<RemoteAnimationStack> RemoteScrollingCoordinatorProxyIOS::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
 {
     m_animatedNodeLayerIDs.remove(node.layerID());
     m_animationVisibility.remove(node.layerID());
     m_animationVisibility.setNeedsUpdate();
+    // The node holds its animation stack.
+    return nullptr;
 }
 
 void RemoteScrollingCoordinatorProxyIOS::updateTimelinesRegistration(WebCore::ProcessIdentifier processIdentifier, const WebCore::AcceleratedTimelinesUpdate& timelinesUpdate, MonotonicTime now)
