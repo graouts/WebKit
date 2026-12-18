@@ -202,6 +202,21 @@ bool TimelineTrigger::canBeEvaluatedRemotely() const
 
     return scrollTimeline->canBeAccelerated();
 }
+
+void TimelineTrigger::animationWasActivatedRemotely(WebAnimation& animation)
+{
+    auto it = m_animations.find(animation);
+    if (it == m_animations.end() || it->value == State::Active)
+        return;
+
+    // The remote layer tree evaluates this trigger with the latest scroll positions, which this process may
+    // not have been made aware of yet, so we only consider deactivating it again once its timeline's time changed.
+    if (RefPtr timeline = m_timeline)
+        m_timelineTimeAtRemoteActivation = timeline->currentTime();
+
+    it->value = State::Active;
+    animation.triggerDidTransition(AnimationTriggerTransition::Activation);
+}
 #endif
 
 void TimelineTrigger::update()
@@ -245,6 +260,15 @@ void TimelineTrigger::update()
     // range, which is always a superset of the activation range.
     auto isWithinActivationRange = contains(m_activationRange);
     auto isWithinActiveRange = isWithinActivationRange || contains(m_activeRange);
+
+#if ENABLE(THREADED_ANIMATIONS)
+    if (m_timelineTimeAtRemoteActivation) {
+        if (*m_timelineTimeAtRemoteActivation == *currentTime)
+            isWithinActiveRange = true;
+        else
+            m_timelineTimeAtRemoteActivation = std::nullopt;
+    }
+#endif
 
     for (Ref animation : animations()) {
         // Running an action for a previous animation may have detached this one.

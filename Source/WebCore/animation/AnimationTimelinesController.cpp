@@ -419,8 +419,18 @@ void AnimationTimelinesController::processPendingAnimations()
 
     ASSERT(!m_pendingAnimationsProcessingTaskCancellationGroup.hasPendingTask());
 
+#if ENABLE(THREADED_ANIMATIONS)
+    bool remotelyTriggerAnimationsEnabled = protect(document().settings())->remotelyTriggerAnimationsEnabled();
+#endif
+
     auto pendingAnimations = std::exchange(m_pendingAnimations, { });
     for (Ref pendingAnimation : pendingAnimations) {
+#if ENABLE(THREADED_ANIMATIONS)
+        // An animation may have become ready since it was added, for instance when the remote layer
+        // tree provided the time at which it played it as its trigger activated.
+        if (remotelyTriggerAnimationsEnabled && !pendingAnimation->pending())
+            continue;
+#endif
         if (pendingAnimation->timeline() && pendingAnimation->timeline()->isMonotonic())
             pendingAnimation->setPendingStartTime(*m_cachedCurrentTime);
     }

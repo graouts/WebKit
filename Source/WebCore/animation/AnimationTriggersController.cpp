@@ -187,6 +187,20 @@ void AnimationTriggersController::timelineAccelerationAbilityDidChange(const Ani
         return false;
     });
 }
+
+void AnimationTriggersController::animationAwaitingRemoteTriggerWasUploaded(WebAnimation& animation)
+{
+    m_animationsUploadedAwaitingRemoteTrigger.removeIf([](auto& entry) {
+        return !entry.value;
+    });
+    m_animationsUploadedAwaitingRemoteTrigger.set(animation.identifier(), animation);
+}
+
+void AnimationTriggersController::remoteTriggerDidActivate(WebAnimationIdentifier animationIdentifier, WebAnimationTime activationTime)
+{
+    if (RefPtr animation = m_animationsUploadedAwaitingRemoteTrigger.take(animationIdentifier))
+        animation->remoteTriggerDidActivate(activationTime);
+}
 #endif
 
 void AnimationTriggersController::updateTriggers()

@@ -51,19 +51,21 @@ RemoteAnimation::RemoteAnimation(const WebCore::AcceleratedEffect& effect, const
     ASSERT_IMPLIES(m_triggerTimeline, m_effect->trigger());
 }
 
-bool RemoteAnimation::updateTrigger()
+std::optional<RemoteAnimationTriggerActivation> RemoteAnimation::updateTrigger()
 {
     if (!isAwaitingTrigger())
-        return false;
+        return std::nullopt;
 
     ASSERT(m_triggerTimeline);
     ASSERT(m_timeline->isMonotonic());
-    if (!m_effect->trigger()->isWithinActivationRange(m_triggerTimeline->currentTime()))
-        return false;
+    auto& trigger = *m_effect->trigger();
+    if (!trigger.isWithinActivationRange(m_triggerTimeline->currentTime()))
+        return std::nullopt;
 
-    m_playbackState = m_effect->playbackStateAfterTriggerActivation(m_timeline->currentTime());
+    auto activationTime = m_timeline->currentTime();
+    m_playbackState = m_effect->playbackStateAfterTriggerActivation(activationTime);
     m_triggerState = TriggerState::Activated;
-    return true;
+    return RemoteAnimationTriggerActivation { m_timeline->identifier().processIdentifier(), trigger.animationIdentifier, activationTime };
 }
 
 void RemoteAnimation::preserveTriggerActivation(const RemoteAnimation& replacedAnimation)

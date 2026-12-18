@@ -27,6 +27,7 @@
 #include "KeyframeEffect.h"
 
 #include "AnimationTimelinesController.h"
+#include "AnimationTriggersController.h"
 #include "CSSAnimation.h"
 #include "CSSKeyframeRule.h"
 #include "CSSNumericFactory.h"
@@ -3485,6 +3486,11 @@ Ref<AcceleratedEffect> KeyframeEffect::acceleratedRepresentation(const IntRect& 
     ASSERT(canBeAccelerated());
     Ref acceleratedEffect = AcceleratedEffect::create(*this, borderBoxRect, baseValues, disallowedProperties);
     m_acceleratedRepresentation = acceleratedEffect.ptr();
+    // The remote layer tree identifies the animation when its trigger activates there.
+    if (acceleratedEffect->trigger()) {
+        if (RefPtr document = this->document())
+            protect(document->ensureAnimationTriggersController())->animationAwaitingRemoteTriggerWasUploaded(*protect(animation()));
+    }
     return acceleratedEffect;
 }
 #endif

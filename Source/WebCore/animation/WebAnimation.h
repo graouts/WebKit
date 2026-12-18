@@ -176,6 +176,7 @@ public:
     void triggerTimelineDidChange();
 #if ENABLE(THREADED_ANIMATIONS)
     bool isAwaitingRemoteTrigger() const;
+    void remoteTriggerDidActivate(WebAnimationTime activationTime);
 #endif
 
     bool needsTick() const;
@@ -252,6 +253,7 @@ private:
     void autoAlignStartTime();
     void runTriggerAction(AnimationTriggerAction);
     void maybeMarkAsReady();
+    void clearPendingStartTime();
     NODELETE bool isTimeValid(const std::optional<WebAnimationTime>&) const;
 
     // ActiveDOMObject.
@@ -272,6 +274,9 @@ private:
     std::optional<WebAnimationTime> m_previousCurrentTime;
     std::optional<WebAnimationTime> m_startTime;
     std::optional<WebAnimationTime> m_pendingStartTime;
+#if ENABLE(THREADED_ANIMATIONS)
+    bool m_pendingStartTimeIsRemoteTriggerActivationTime { false };
+#endif
     std::optional<WebAnimationTime> m_holdTime;
     Markable<double> m_pendingPlaybackRate;
     double m_playbackRate { 1 };

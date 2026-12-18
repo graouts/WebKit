@@ -219,6 +219,12 @@ class WheelEventDeltaFilter;
 class WheelEventTestMonitor;
 class WindowEventLoop;
 
+#if ENABLE(THREADED_ANIMATIONS)
+class WebAnimationTime;
+struct WebAnimationIdentifierType;
+using WebAnimationIdentifier = ObjectIdentifier<WebAnimationIdentifierType>;
+#endif
+
 #if ENABLE(WRITING_TOOLS_TEXT_EFFECTS)
 class TextEffectController;
 #endif
@@ -1515,6 +1521,7 @@ public:
 #if ENABLE(THREADED_ANIMATIONS)
     AcceleratedTimelinesUpdater* acceleratedTimelinesUpdater() const LIFETIME_BOUND { return m_acceleratedTimelinesUpdater.get(); }
     AcceleratedTimelinesUpdater& ensureAcceleratedTimelinesUpdater() LIFETIME_BOUND;
+    WEBCORE_EXPORT void animationTriggersDidActivateRemotely(const Vector<std::pair<WebAnimationIdentifier, WebAnimationTime>>&);
 #endif
 
     WEBCORE_EXPORT void enumerateLocalFrameGeometry(NOESCAPE const Function<void(LocalFrame&, FrameViewportInfo&&, FrameGeometrySyncData&&)>&);

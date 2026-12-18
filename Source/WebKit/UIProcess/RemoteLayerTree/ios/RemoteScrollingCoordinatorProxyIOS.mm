@@ -862,15 +862,16 @@ void RemoteScrollingCoordinatorProxyIOS::updateAnimationTriggers(NOESCAPE const 
     if (m_monotonicTimelineRegistry)
         m_monotonicTimelineRegistry->advanceCurrentTime(MonotonicTime::now());
 
-    bool activatedTriggers = false;
-    for (auto& animationStack : animationStacks) {
-        if (animationStack->updateTriggers())
-            activatedTriggers = true;
-    }
+    Vector<RemoteAnimationTriggerActivation> triggerActivations;
+    for (auto& animationStack : animationStacks)
+        triggerActivations.appendVector(animationStack->updateTriggers());
+
+    if (triggerActivations.isEmpty())
+        return;
 
     // Animations played by their trigger may now need to be updated as the display refreshes.
-    if (activatedTriggers)
-        m_animationVisibility.setNeedsUpdate();
+    m_animationVisibility.setNeedsUpdate();
+    animationTriggersDidActivate(WTF::move(triggerActivations));
 }
 
 RefPtr<RemoteAnimationStack> RemoteScrollingCoordinatorProxyIOS::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)

@@ -64,6 +64,9 @@ class WebWheelEvent;
 
 #if ENABLE(THREADED_ANIMATIONS)
 class RemoteAnimationStack;
+#if ENABLE(THREADED_ANIMATIONS)
+struct RemoteAnimationTriggerActivation;
+#endif
 class RemoteAnimationTimeline;
 #endif
 
@@ -182,6 +185,7 @@ public:
     virtual void setAnimatedContentVisibilityNeedsUpdate() { }
     virtual void updateAnimatedContentVisibilityIfNeeded() { }
     virtual void updateAnimationTriggers() { }
+    void animationTriggersDidActivate(Vector<RemoteAnimationTriggerActivation>&&);
 #endif
 
     String scrollingTreeAsText() const;

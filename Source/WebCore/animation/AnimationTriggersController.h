@@ -61,6 +61,8 @@ public:
     void updateNamedTimelineMapForTriggerScope(const Style::NameScope&, const Styleable&);
 #if ENABLE(THREADED_ANIMATIONS)
     void timelineAccelerationAbilityDidChange(const AnimationTimeline&);
+    void animationAwaitingRemoteTriggerWasUploaded(WebAnimation&);
+    void remoteTriggerDidActivate(WebAnimationIdentifier, WebAnimationTime activationTime);
 #endif
 
 private:
@@ -77,6 +79,9 @@ private:
     WeakHashSet<TimelineTrigger> m_scriptOriginatedTriggers;
     WeakHashSet<TimelineTrigger> m_triggersPendingNamedSourceResolution;
     uint64_t m_namedTimelinesVersionForNamedSources { 0 };
+#if ENABLE(THREADED_ANIMATIONS)
+    HashMap<WebAnimationIdentifier, WeakPtr<WebAnimation, WeakPtrImplWithEventTargetData>> m_animationsUploadedAwaitingRemoteTrigger;
+#endif
 };
 
 } // namespace WebCore

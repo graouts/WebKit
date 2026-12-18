@@ -95,6 +95,9 @@ private:
     // Respond to UI process changes.
     void scrollUpdateForNode(WebCore::ScrollUpdate&&, CompletionHandler<void()>&&);
     void currentSnapPointIndicesChangedForNode(WebCore::ScrollingNodeID, std::optional<unsigned> horizontal, std::optional<unsigned> vertical);
+#if ENABLE(THREADED_ANIMATIONS)
+    void animationTriggersDidActivateRemotely(Vector<std::pair<WebCore::WebAnimationIdentifier, WebCore::WebAnimationTime>>&&);
+#endif
 
     void receivedWheelEventWithPhases(WebCore::PlatformWheelEventPhase phase, WebCore::PlatformWheelEventPhase momentumPhase);
     void startDeferringScrollingTestCompletionForNode(WebCore::ScrollingNodeID, OptionSet<WebCore::WheelEventTestMonitor::DeferReason>);

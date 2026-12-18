@@ -72,8 +72,8 @@ public:
 
     bool hasAnimationsAwaitingTrigger() const { return m_hasAnimationsAwaitingTrigger; }
     bool hasAnimationsAwaitingTriggerDependentOnScrollingNodeWithID(WebCore::ScrollingNodeID) const;
-    // Returns whether the trigger of any animation activated and played it.
-    bool updateTriggers();
+    // Returns the activations of the triggers that played animations.
+    Vector<RemoteAnimationTriggerActivation> updateTriggers();
     void preserveTriggerActivations(const RemoteAnimationStack& replacedStack);
     bool hasTimeBasedAnimations() const { return m_hasTimeBasedAnimations; }
     bool hasTimeBasedTransformAnimations() const { return m_hasTimeBasedTransformAnimations; }

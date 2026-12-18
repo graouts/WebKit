@@ -108,21 +108,21 @@ void RemoteAnimationStack::updateAnimationStateFlags()
     }
 }
 
-bool RemoteAnimationStack::updateTriggers()
+Vector<RemoteAnimationTriggerActivation> RemoteAnimationStack::updateTriggers()
 {
     if (!m_hasAnimationsAwaitingTrigger)
-        return false;
+        return { };
 
     // This may be called on the scrolling thread, so animations, which are not thread-safe ref-counted, are borrowed.
-    bool activatedTriggers = false;
+    Vector<RemoteAnimationTriggerActivation> activations;
     for (auto& animation : borrow(m_animations)) {
-        if (animation->updateTrigger())
-            activatedTriggers = true;
+        if (auto activation = animation->updateTrigger())
+            activations.append(WTF::move(*activation));
     }
 
-    if (activatedTriggers)
+    if (!activations.isEmpty())
         updateAnimationStateFlags();
-    return activatedTriggers;
+    return activations;
 }
 
 void RemoteAnimationStack::preserveTriggerActivations(const RemoteAnimationStack& replacedStack)

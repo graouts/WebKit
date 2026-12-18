@@ -30,6 +30,7 @@
 
 #include "MessageSenderInlines.h"
 #include "NativeWebWheelEvent.h"
+#include "RemoteAnimation.h"
 #include "RemoteLayerTreeDrawingAreaProxy.h"
 #include "RemoteLayerTreeScrollingPerformanceData.h"
 #include "RemoteScrollingCoordinator.h"
@@ -575,6 +576,25 @@ bool RemoteScrollingCoordinatorProxy::hasScrollableOrZoomedMainFrame() const
 
     return rootNode->canHaveScrollbars() || rootNode->visualViewportIsSmallerThanLayoutViewport();
 }
+
+#if ENABLE(THREADED_ANIMATIONS)
+void RemoteScrollingCoordinatorProxy::animationTriggersDidActivate(Vector<RemoteAnimationTriggerActivation>&& triggerActivations)
+{
+    ASSERT(isMainRunLoop());
+
+    HashMap<WebCore::ProcessIdentifier, Vector<std::pair<WebCore::WebAnimationIdentifier, WebCore::WebAnimationTime>>> activationsByProcess;
+    for (auto& triggerActivation : triggerActivations) {
+        activationsByProcess.ensure(triggerActivation.processIdentifier, [] {
+            return Vector<std::pair<WebCore::WebAnimationIdentifier, WebCore::WebAnimationTime>> { };
+        }).iterator->value.append({ triggerActivation.animationIdentifier, triggerActivation.activationTime });
+    }
+
+    protect(webPageProxy())->forEachWebContentProcess([&](auto& process, auto pageID) {
+        if (auto activations = activationsByProcess.take(process.coreProcessIdentifier()); !activations.isEmpty())
+            process.send(Messages::RemoteScrollingCoordinator::AnimationTriggersDidActivateRemotely(WTF::move(activations)), pageID);
+    });
+}
+#endif
 
 void RemoteScrollingCoordinatorProxy::sendUIStateChangedIfNecessary()
 {

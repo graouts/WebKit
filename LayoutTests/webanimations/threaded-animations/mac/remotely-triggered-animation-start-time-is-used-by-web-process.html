@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<body>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<script src="../threaded-animations-utils.js"></script>
+<style>
+
+body {
+    height: 3000px;
+}
+
+@keyframes fade {
+    from { opacity: 0.25 }
+    to { opacity: 1 }
+}
+
+.subject {
+    position: absolute;
+    left: 0;
+    width: 100px;
+    height: 100px;
+    timeline-trigger: --trigger view();
+}
+
+.target {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100px;
+    background-color: black;
+    animation: fade 1000s linear;
+    animation-trigger: --trigger play;
+}
+
+</style>
+<script>
+
+const presentationUpdate = async () => {
+    await threadedAnimationsCommit();
+    await UIHelper.ensurePresentationUpdate();
+};
+
+// Scrolls the page from the UI process and returns the state of the target's animation in the remote layer
+// tree as soon as it is played by its trigger, or once the provided timeout has elapsed. The script runs
+// immediately rather than after the next presentation update, since this must not require a commit from
+// the web process.
+const scrollAndWaitForRemoteTriggerActivation = (target, timeout) => {
+    const layerID = internals.layerIDForElement(target);
+    const events = { events: [
+        { type: "wheel", viewX: 50, viewY: 50, deltaY: -1, phase: "began" },
+        { type: "wheel", deltaY: -10, phase: "changed" },
+        { type: "wheel", deltaY: -10, phase: "changed" },
+        { type: "wheel", deltaY: -10, phase: "changed" },
+        { type: "wheel", phase: "ended" }
+    ] };
+
+    return new Promise(resolve => testRunner.runUIScriptImmediately(`(() => {
+        uiController.sendEventStream('${JSON.stringify(events)}', () => {
+            const start = Date.now();
+            const check = () => {
+                const animation = JSON.parse(uiController.animationStackForLayerWithID(${layerID})).animations[0];
+                const schedulesUpdates = uiController.schedulesUpdatesForMonotonicAnimations();
+                if ((animation.trigger.activated && schedulesUpdates) || Date.now() - start > ${timeout})
+                    uiController.uiScriptComplete(JSON.stringify({ activated: animation.trigger.activated, startTime: animation.startTime }));
+                else
+                    uiController.doAsyncTask(check);
+            };
+            check();
+        });
+    })()`, result => resolve(JSON.parse(result))));
+};
+
+promise_test(async test => {
+    const subject = document.createElement("div");
+    subject.className = "subject";
+    subject.style.top = `${innerHeight + 10}px`;
+    document.body.appendChild(subject);
+
+    const target = document.createElement("div");
+    target.className = "target";
+    document.body.appendChild(target);
+
+    const animation = target.getAnimations()[0];
+    await animationAcceleration(animation);
+    await presentationUpdate();
+    assert_equals(animation.playState, "paused", "The animation awaits its trigger");
+
+    // Keep this thread busy for longer than the UI process waits so that the UI process plays the
+    // animation when its trigger activates well before the web process can evaluate the trigger.
+    const timeout = 1000;
+    const remoteState = scrollAndWaitForRemoteTriggerActivation(target, timeout);
+    const start = performance.now();
+    while (performance.now() - start < timeout * 1.5) { }
+
+    const remoteStateWhileBusy = await remoteState;
+    assert_true(remoteStateWhileBusy.activated, "The trigger activated in the remote layer tree while the web process was busy");
+    // Times in the remote layer tree are only provided with a precision of 10ms.
+    const remoteStartTime = parseFloat(remoteStateWhileBusy.startTime) * 1000;
+    const tolerance = 10;
+
+    await animationAcceleration(animation);
+    await presentationUpdate();
+    assert_equals(animation.playState, "running", "The animation was played by its trigger in the web process");
+    assert_approx_equals(animation.startTime, remoteStartTime, tolerance, "The web process uses the start time of the animation played by its trigger in the remote layer tree");
+
+    const remoteAnimation = (await UIHelper.remoteAnimationStackForElement(target)).animations[0];
+    assert_false(remoteAnimation.paused, "The animation is still running in the remote layer tree");
+    assert_approx_equals(parseFloat(remoteAnimation.startTime) * 1000, remoteStartTime, tolerance, "The start time of the animation in the remote layer tree is preserved once the web process commits");
+}, "Animations played by their trigger in the remote layer tree are played from the same time by the web process.");
+
+</script>
+</body>

@@ -37,6 +37,9 @@ messages -> RemoteScrollingCoordinator {
     ScrollingTreeNodeScrollbarVisibilityDidChange(WebCore::ScrollingNodeID nodeID, enum:uint8_t WebCore::ScrollbarOrientation orientation, bool isVisible);
     ScrollingTreeNodeScrollbarMinimumThumbLengthDidChange(WebCore::ScrollingNodeID nodeID, enum:uint8_t WebCore::ScrollbarOrientation orientation, int minimumThumbLength);
     RequestFullScrollingTreeCommit(WebCore::FrameIdentifier rootFrameID);
+#if ENABLE(THREADED_ANIMATIONS)
+    AnimationTriggersDidActivateRemotely(Vector<std::pair<WebCore::WebAnimationIdentifier, WebCore::WebAnimationTime>> activations);
+#endif
 }
 
 #endif // ENABLE(ASYNC_SCROLLING)

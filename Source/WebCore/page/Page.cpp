@@ -29,6 +29,7 @@
 #include "AnchorPositionEvaluator.h"
 #include "AnimationFrameRate.h"
 #include "AnimationTimelinesController.h"
+#include "AnimationTriggersController.h"
 #include "AppHighlightStorage.h"
 #include "ArchiveResource.h"
 #include "AsyncNodeDeletionQueueInlines.h"
@@ -6650,6 +6651,17 @@ AcceleratedTimelinesUpdater& Page::ensureAcceleratedTimelinesUpdater()
     if (!m_acceleratedTimelinesUpdater)
         lazyInitialize(m_acceleratedTimelinesUpdater, makeUnique<AcceleratedTimelinesUpdater>());
     return *m_acceleratedTimelinesUpdater.get();
+}
+
+void Page::animationTriggersDidActivateRemotely(const Vector<std::pair<WebAnimationIdentifier, WebAnimationTime>>& activations)
+{
+    forEachDocument([&](Document& document) {
+        CheckedPtr animationTriggersController = document.animationTriggersController();
+        if (!animationTriggersController)
+            return;
+        for (auto& [animationIdentifier, activationTime] : activations)
+            animationTriggersController->remoteTriggerDidActivate(animationIdentifier, activationTime);
+    });
 }
 #endif
 

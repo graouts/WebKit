@@ -52,7 +52,9 @@
 #include "JSWebAnimation.h"
 #include "KeyframeEffect.h"
 #include "KeyframeEffectStack.h"
+#include "LocalDOMWindow.h"
 #include "Logging.h"
+#include "Performance.h"
 #include "RenderElement.h"
 #include "ScrollTimeline.h"
 #include "StyleBuilderState.h"
@@ -397,7 +399,7 @@ void WebAnimation::setTimelineInternal(RefPtr<AnimationTimeline>&& timeline)
     if (m_effect)
         protect(m_effect)->animationTimelineDidChange();
 
-    m_pendingStartTime = std::nullopt;
+    clearPendingStartTime();
 }
 
 void WebAnimation::effectTargetDidChange(const std::optional<const Styleable>& previousTarget, const std::optional<const Styleable>& newTarget)
@@ -1263,7 +1265,7 @@ ExceptionOr<void> WebAnimation::play(AutoRewind autoRewind)
         m_startTime = std::nullopt;
         // We also reset the pending start time since a previous call to pause() would
         // have recorded one which is now stale.
-        m_pendingStartTime = std::nullopt;
+        clearPendingStartTime();
     }
 
     // 9. If animation has a pending play task or a pending pause task,
@@ -1657,6 +1659,52 @@ bool WebAnimation::isAwaitingRemoteTrigger() const
 }
 #endif
 
+#if ENABLE(THREADED_ANIMATIONS)
+void WebAnimation::remoteTriggerDidActivate(WebAnimationTime activationTime)
+{
+    // The remote layer tree played this animation as soon as its trigger activated, possibly before
+    // this process was made aware of the scroll position that activated it. We play it as well,
+    // unless the trigger already activated here, and use the time at which the remote layer tree
+    // played it as the ready time so that both agree on its start time.
+    RefPtr trigger = dynamicDowncast<TimelineTrigger>(m_trigger);
+    if (!trigger)
+        return;
+
+    auto wasAwaitingTrigger = isAwaitingTrigger();
+    if (wasAwaitingTrigger)
+        trigger->animationWasActivatedRemotely(*this);
+
+    if (!hasBeenTriggered() || !hasPendingPlayTask())
+        return;
+
+    RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline);
+    if (!documentTimeline)
+        return;
+
+    // The ready time is exposed through the start time, so it must not be more precise than timeline times.
+    if (auto activationTimeInSeconds = activationTime.time()) {
+        if (RefPtr document = documentTimeline->document()) {
+            if (RefPtr window = document->window())
+                activationTime = WebAnimationTime { protect(window->performance())->reduceTimeResolution(*activationTimeInSeconds) };
+        }
+    }
+
+    // If the trigger activated in this process first, for instance because a layout change made its timeline
+    // enter its activation range, which the remote layer tree only learns about with the next commit, the remote
+    // layer tree played the animation after this process did and the animation should only become ready at the
+    // remote activation time if it is earlier than the time at which it would otherwise become ready.
+    if (!wasAwaitingTrigger) {
+        auto readyTime = m_pendingStartTime ? m_pendingStartTime : documentTimeline->currentTime();
+        if (!readyTime || activationTime >= *readyTime)
+            return;
+    }
+
+    m_pendingStartTime = activationTime;
+    m_pendingStartTimeIsRemoteTriggerActivationTime = true;
+    documentTimeline->pendingStartTimeWasSetOnAnimation();
+}
+#endif
+
 bool WebAnimation::isHeldAtStartByTrigger() const
 {
     return isAwaitingTrigger() || (m_wasResetByTrigger && playState() == PlayState::Paused);
@@ -1733,11 +1781,28 @@ void WebAnimation::maybeMarkAsReady()
     if (hasPendingPlayTask())
         runPendingPlayTask();
 
+    clearPendingStartTime();
+}
+
+void WebAnimation::clearPendingStartTime()
+{
     m_pendingStartTime = std::nullopt;
+#if ENABLE(THREADED_ANIMATIONS)
+    m_pendingStartTimeIsRemoteTriggerActivationTime = false;
+#endif
 }
 
 void WebAnimation::setPendingStartTime(WebAnimationTime pendingStartTime)
 {
+#if ENABLE(THREADED_ANIMATIONS)
+    // The time at which the remote layer tree played this animation takes precedence while
+    // the pending play task it was provided for has not run.
+    if (std::exchange(m_pendingStartTimeIsRemoteTriggerActivationTime, false) && hasPendingPlayTask()) {
+        m_pendingStartTimeIsRemoteTriggerActivationTime = true;
+        return;
+    }
+#endif
+
     m_pendingStartTime = pendingStartTime;
 
     ASSERT(is<DocumentTimeline>(m_timeline));

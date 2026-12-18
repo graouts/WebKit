@@ -949,13 +949,12 @@ bool RemoteLayerTreeEventDispatcher::updateAnimations(AnimationStacksToUpdate an
     if (m_monotonicTimelineRegistry && (animationStacksToUpdate == AnimationStacksToUpdate::All || hasAnimationsAwaitingTrigger))
         m_monotonicTimelineRegistry->advanceCurrentTime(MonotonicTime::now());
 
-    bool activatedTriggers = false;
+    Vector<RemoteAnimationTriggerActivation> triggerActivations;
     if (hasAnimationsAwaitingTrigger) {
-        for (auto& animationStack : m_animationStacks.values()) {
-            if (animationStack->updateTriggers())
-                activatedTriggers = true;
-        }
+        for (auto& animationStack : m_animationStacks.values())
+            triggerActivations.appendVector(animationStack->updateTriggers());
     }
+    bool activatedTriggers = !triggerActivations.isEmpty();
 
     bool monotonicAnimationsWantedHighFrameRate = monotonicAnimationsWantHighFrameRate();
     bool needsToStartOrStopDisplayLink = false;
@@ -1002,6 +1001,17 @@ bool RemoteLayerTreeEventDispatcher::updateAnimations(AnimationStacksToUpdate an
     lock.unlockEarly();
     if (needsToStartOrStopDisplayLink)
         startOrStopDisplayLink();
+
+    if (activatedTriggers) {
+        auto notifyScrollingCoordinator = [protectedThis = Ref { *this }, triggerActivations = WTF::move(triggerActivations)] mutable {
+            if (RefPtr scrollingCoordinator = protectedThis->m_scrollingCoordinator)
+                scrollingCoordinator->animationTriggersDidActivate(WTF::move(triggerActivations));
+        };
+        if (isMainRunLoop())
+            notifyScrollingCoordinator();
+        else
+            RunLoop::mainSingleton().dispatch(WTF::move(notifyScrollingCoordinator));
+    }
 
     return appliedEffects;
 }

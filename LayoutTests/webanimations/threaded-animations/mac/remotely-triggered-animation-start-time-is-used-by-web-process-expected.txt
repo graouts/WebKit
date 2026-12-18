@@ -1,0 +1,3 @@
+
+PASS Animations played by their trigger in the remote layer tree are played from the same time by the web process.
+

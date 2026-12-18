@@ -49,6 +49,7 @@
 #import <WebCore/ScrollingStateTree.h>
 #import <WebCore/ScrollingTreeFixedNodeCocoa.h>
 #import <WebCore/ScrollingTreeStickyNodeCocoa.h>
+#import <WebCore/WebAnimationTime.h>
 #import <WebCore/WheelEventTestMonitor.h>
 #import <wtf/Scope.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -262,6 +263,15 @@ void RemoteScrollingCoordinator::currentSnapPointIndicesChangedForNode(Scrolling
 {
     setActiveScrollSnapIndices(nodeID, horizontal, vertical);
 }
+
+#if ENABLE(THREADED_ANIMATIONS)
+void RemoteScrollingCoordinator::animationTriggersDidActivateRemotely(Vector<std::pair<WebAnimationIdentifier, WebAnimationTime>>&& activations)
+{
+    RefPtr webPage = m_webPage;
+    if (RefPtr page = webPage ? webPage->corePage() : nullptr)
+        page->animationTriggersDidActivateRemotely(activations);
+}
+#endif
 
 void RemoteScrollingCoordinator::scrollingStateInUIProcessChanged(const RemoteScrollingUIState& uiState)
 {

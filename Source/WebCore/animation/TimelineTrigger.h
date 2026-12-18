@@ -66,6 +66,7 @@ public:
 
 #if ENABLE(THREADED_ANIMATIONS)
     bool canBeEvaluatedRemotely() const;
+    void animationWasActivatedRemotely(WebAnimation&);
 #endif
 
     // The name, declaring element and `trigger-scope` element of a trigger declared with `timeline-trigger`.
@@ -94,6 +95,7 @@ private:
     Vector<Ref<TimelineTriggerRange>> m_ranges;
 #if ENABLE(THREADED_ANIMATIONS)
     std::optional<std::pair<WebAnimationTime, WebAnimationTime>> m_activationInterval;
+    std::optional<WebAnimationTime> m_timelineTimeAtRemoteActivation;
 #endif
 };
 

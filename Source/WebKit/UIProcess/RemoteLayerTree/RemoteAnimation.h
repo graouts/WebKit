@@ -37,6 +37,13 @@
 
 namespace WebKit {
 
+// The web process plays an animation played by its trigger in the remote layer tree from the same time.
+struct RemoteAnimationTriggerActivation {
+    WebCore::ProcessIdentifier processIdentifier;
+    WebCore::WebAnimationIdentifier animationIdentifier;
+    WebCore::WebAnimationTime activationTime;
+};
+
 class RemoteAnimation : public RefCounted<RemoteAnimation> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteAnimation);
 public:
@@ -51,8 +58,8 @@ public:
 
     // Animations awaiting a trigger that the remote layer tree evaluates are played as soon as it activates.
     bool isAwaitingTrigger() const { return m_triggerState == TriggerState::AwaitingActivation; }
-    // Returns whether the trigger activated and played the animation.
-    bool updateTrigger();
+    // Returns the activation if the trigger activated and played the animation.
+    std::optional<RemoteAnimationTriggerActivation> updateTrigger();
     // The web process is not immediately aware that a trigger activated in the remote layer tree, so the
     // animation it replaces may still be awaiting its trigger. It keeps playing in that case.
     void preserveTriggerActivation(const RemoteAnimation& replacedAnimation);
